@@ -49,6 +49,7 @@ jobs:
           sed -i "s/^USER_ID_TO_SAVE_FILES=.*/USER_ID_TO_SAVE_FILES=$(id -u)/;s/^GROUP_ID_TO_SAVE_FILES=.*/GROUP_ID_TO_SAVE_FILES=$(id -g)/" .env
           mkdir -p var/media
           docker compose --profile bundled-db up --build -d --wait --wait-timeout 300
+          scripts/verify-compose-images.sh --profile bundled-db
           curl --fail http://localhost:8080/api/health-check
           curl --fail --head http://localhost:8080/
           docker compose exec -T frontend nginx -t

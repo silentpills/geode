@@ -39,6 +39,7 @@ file or photo limit remains at most 75 MiB.
 
 ```bash
 docker compose --profile bundled-db up --build -d --wait
+scripts/verify-compose-images.sh --profile bundled-db
 ```
 
 The one-shot `migrate` service waits for PostgreSQL and applies the complete
@@ -68,6 +69,7 @@ Omit the bundled database profile:
 
 ```bash
 docker compose up --build -d --wait
+scripts/verify-compose-images.sh
 ```
 
 If you previously started the bundled service, stop it explicitly with
