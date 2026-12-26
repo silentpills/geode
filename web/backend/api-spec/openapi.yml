@@ -4329,6 +4329,8 @@ paths:
   /api/delete-update-gaps-status-block:
     post:
       operationId: delete_update_gaps_status_block_create
+      description: Forced unlock retired. Gap update leases expire automatically.
+      deprecated: true
       tags:
       - delete-update-gaps-status-block
       security:
@@ -4431,7 +4433,7 @@ paths:
                       detail: A server error occurred.
                       attr: null
           description: ''
-        '200':
+        '410':
           description: No response body
   /api/distinct-stack-names/{station_api_id}:
     get:
@@ -39779,8 +39781,7 @@ paths:
   /api/update-gaps-status:
     post:
       operationId: update_gaps_status_create
-      description: Computes gaps status for all station_meta objects with 'has_gaps_update_needed'
-        = true
+      description: Queue a refresh of station metadata gaps.
       tags:
       - update-gaps-status
       security:
@@ -39883,7 +39884,11 @@ paths:
                       detail: A server error occurred.
                       attr: null
           description: ''
-        '200':
+        '201':
+          description: No response body
+        '429':
+          description: No response body
+        '503':
           description: No response body
   /api/users:
     get:

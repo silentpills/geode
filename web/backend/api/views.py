@@ -30,8 +30,9 @@ from drf_spectacular.types import OpenApiTypes
 from rest_framework import status
 import base64
 from django.forms.models import model_to_dict
-from django.core.cache import cache
-from .tasks import update_gaps_status
+from kombu.exceptions import OperationalError
+from redis.exceptions import RedisError
+from .tasks import enqueue_gap_update
 from django.core.files.storage import default_storage
 from geode.metadata import station_info as pyStationInfo
 from geode import dbConnection, pyDate, pyETM
@@ -2309,22 +2310,30 @@ class StationinfoDetail(generics.RetrieveUpdateDestroyAPIView):
 class UpdateGapsStatus(APIView):
     serializer_class = serializers.DummySerializer
 
-    @extend_schema(description="Computes gaps status for all station_meta objects with 'has_gaps_update_needed' = true")
+    @extend_schema(
+        description="Queue a refresh of station metadata gaps.",
+        responses={201: None, 429: None, 503: None},
+    )
     def post(self, request, format=None):
-
-        if cache.add('update_gaps_status_lock', 'locked', timeout=60*60):
-            update_gaps_status.delay()
-            return Response(status=status.HTTP_201_CREATED)
-        else:
+        try:
+            queued = enqueue_gap_update()
+        except (RedisError, OperationalError, OSError):
+            return Response(status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        if not queued:
             return Response(status=status.HTTP_429_TOO_MANY_REQUESTS)
+        return Response(status=status.HTTP_201_CREATED)
 
 
 class DeleteUpdateGapsStatusBlock(APIView):
     serializer_class = serializers.DummySerializer
 
+    @extend_schema(
+        deprecated=True,
+        description="Forced unlock retired. Gap update leases expire automatically.",
+        responses={410: None},
+    )
     def post(self, request, format=None):
-        cache.delete('update_gaps_status_lock')
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        return Response(status=status.HTTP_410_GONE)
 
 
 class DistinctStackNames(APIView):

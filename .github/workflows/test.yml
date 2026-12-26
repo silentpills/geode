@@ -87,7 +87,9 @@ jobs:
         run: pixi run --locked -e web test geode/tests/test_compute_jobs.py
 
       - name: Test API, complete migrations, and historical Django suite
-        run: pixi run -e web test:api
+        env:
+          GEODE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports['6379'] }}/3
+        run: pixi run --locked -e web test:api
 
       - name: Test optional report exports
         run: pixi run -e reports test geode/tests/test_reports.py

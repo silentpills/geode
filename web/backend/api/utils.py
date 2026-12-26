@@ -6,7 +6,6 @@ import math
 from django.db import connection
 import django.utils.timezone
 import logging
-from django.core.cache import cache
 from django.conf import settings
 from django.forms.models import model_to_dict
 from rest_framework.response import Response
@@ -664,19 +663,20 @@ class EarthquakeUtils:
 
 class StationMetaUtils:
     @staticmethod
-    def update_gaps_status_for_all_station_meta_needed():
+    def update_gaps_status_for_all_station_meta_needed(*, confirm_lease=None):
 
         records = models.StationMeta.objects.filter(
             has_gaps_update_needed=True).exclude(station__isnull=True)
         previous_time = datetime.datetime.now()
 
         for record in records:
-            StationMetaUtils.update_gaps_status(record)
+            with transaction.atomic():
+                StationMetaUtils.update_gaps_status(record)
+                if confirm_lease is not None:
+                    confirm_lease()
 
         logger.info(
             f' \'has_gaps\' status updated. Total stations updated: {records.count()} - Time taken: {(datetime.datetime.now() - previous_time).total_seconds()}')
-
-        cache.delete('update_gaps_status_lock')
 
     @staticmethod
     def update_gaps_status(station_meta_record):

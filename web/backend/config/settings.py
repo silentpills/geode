@@ -32,12 +32,18 @@ CELERY_BROKER_URL = _redis_url
 CELERY_RESULT_BACKEND = _redis_url
 CELERY_ACCEPT_CONTENT = ["json"]
 CELERY_TASK_SERIALIZER = "json"
+CELERY_RESULT_ACCEPT_CONTENT = ["json"]
+CELERY_RESULT_SERIALIZER = "json"
+CELERY_EVENT_SERIALIZER = "json"
+# All entries are static. Beat can rebuild them without a persistent shelf.
+CELERY_BEAT_SCHEDULER = "celery.beat:Scheduler"
 CELERY_RESULT_EXPIRES = 3600
 
 CELERY_BEAT_SCHEDULE = {
     "update-gaps-status": {
         "task": "api.tasks.update_gaps_status_periodic",
-        "schedule": 10.0,  # seconds — matches the previous polling interval
+        "schedule": 10.0,
+        "options": {"expires": 10},  # Discard stale ticks after a worker outage.
     },
 }
 
@@ -45,6 +51,8 @@ CACHES = {
     "default": {
         "BACKEND": "django.core.cache.backends.redis.RedisCache",
         "LOCATION": _redis_url,
+        "KEY_PREFIX": "geode-web-json",
+        "OPTIONS": {"serializer": "django.core.signing.JSONSerializer"},
     }
 }
 

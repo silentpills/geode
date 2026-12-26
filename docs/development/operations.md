@@ -86,6 +86,34 @@ If rollback is necessary after a schema change, restore the matching database
 and media backup along with the old checkout. Reverting application code alone
 may not reverse database changes.
 
+## Web station gap updates
+
+The backend runs its own loopback Redis, worker and Celery Beat. Keep one
+Beat instance. It rebuilds the ten-second schedule in memory on startup.
+No previous `celerybeat-schedule` file is needed. Web cache values and
+Celery messages use JSON. The cache has its own key prefix, and the
+scientific compute queue remains separate.
+
+Upgrade the web processes together. Stop the old worker and Beat before
+starting the replacement backend. A manual request reserves the next run
+for up to two minutes. A worker claims it once and checks and renews its
+one-hour lease just before each station commits. A crash leaves a bounded
+wait. A failed update or a lost lease rolls back the current station's
+gap changes and stops the run. Earlier commits remain intact. The next
+periodic run picks up pending stations, including work left by old
+manual messages that lack a reservation token.
+
+| Request | Result |
+| --- | --- |
+| `POST /api/update-gaps-status` | 201 queued, 429 queued or running already, 503 if Redis or the broker is unavailable |
+| `POST /api/delete-update-gaps-status-block` | 410 retired. The endpoint cannot release a live worker's lease. |
+
+If updates stall, inspect the backend logs for Redis, Beat and worker
+errors and check for pending stations. Let the current lease expire.
+Avoid deleting broker keys or clearing Redis. For integration testing,
+point `GEODE_TEST_REDIS_URL` at a disposable Redis database and run
+`pixi run --locked -e web pytest geode/tests/test_web_redis.py`.
+
 ## Dependency and environment maintenance
 
 Use the project-pinned Pixi from `mise.toml`. The `runtime` and `web` environments

@@ -98,7 +98,7 @@ pymdown-extensions = "*"
 "compute:status" = "python -m geode.compute_receipts"
 # Testing
 test = { cmd = "pytest", depends-on = [{ task = "_postgres", environment = "postgres" }] }
-"test:api" = { cmd = "pytest geode/tests/test_antenna_api.py geode/tests/test_database_bootstrap.py", depends-on = [{ task = "_postgres", environment = "postgres" }] }
+"test:api" = { cmd = "pytest geode/tests/test_antenna_api.py geode/tests/test_database_bootstrap.py geode/tests/test_web_redis.py", depends-on = [{ task = "_postgres", environment = "postgres" }] }
 "test:verbose" = { cmd = "pytest -v", depends-on = [{ task = "_postgres", environment = "postgres" }] }
 "test:cov" = { cmd = "pytest --cov=geode --cov-report=term-missing", depends-on = [{ task = "_postgres", environment = "postgres" }] }
 

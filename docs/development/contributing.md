@@ -50,6 +50,15 @@ and the historical Django suite. It does not connect to your configured database
 The worker integration test runs in `web` with `GEODE_TEST_REDIS_URL` set to
 an isolated disposable Redis database. CI supplies that broker. The test
 runs the station processing CLI on both a serial runner and a Celery worker.
+Run `pixi run --locked -e web test geode/tests/test_compute_jobs.py` with
+that environment variable set for the worker comparison. With the same
+variable set, `test:api` also tests the web cache and station gap locks.
+CI gives those tests a separate Redis database. Never use the deployed broker.
+
+After building the frontend, run `npm run dev -- --host 127.0.0.1` in
+`web/frontend` using the frontend Pixi environment. Open `/tests/comments.html`
+on the development server. The offline fixture checks comment editing,
+sanitization, code blocks, mixed lists, reset and reopening. Expect `PASS`.
 Run these database tests as an unprivileged user because PostgreSQL refuses to
 initialize a server as root.
 
