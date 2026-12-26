@@ -5,6 +5,26 @@ mirror and review upstream changes before integrating them. Make logical commits
 using Conventional Commit messages (`fix(db): ...`, `docs: ...`, etc.). There is
 no package publication, release tagging, or changelog automation.
 
+## Deploying approved changes
+
+After verification, push the reviewed commits to `dev` and deploy that revision
+on Gauss using the [operations guide](operations.md). A push alone leaves the
+running containers unchanged. Keep the checkout clean and check its commit
+against the remote before building. Use the deployment environment and
+`--profile bundled-db` for every production Compose command. For example:
+
+```bash
+docker compose --env-file var/deploy/geode.env --profile bundled-db config -q
+scripts/verify-compose-images.sh --env-file var/deploy/geode.env --profile bundled-db
+```
+
+Preserve the previous image tags and a matching database and media backup.
+After deployment, verify the API, worker and application through the private
+origin. Compare the database container image ID and volume with the expected
+ones separately. Record the deployed commit and actual image IDs in
+`var/deploy/revision.json` and preserve the independent ingress revision.
+Keep deployment data and credentials outside Git.
+
 ## Native environments
 
 ```bash

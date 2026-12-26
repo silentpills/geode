@@ -6,6 +6,12 @@ Review upstream changes selectively, including scientific defaults, before
 integrating them. This fork develops and deploys from source without PyPI
 publication or release automation.
 
+For approved application upgrades, finish the rollout on Gauss after verifying
+the changes and pushing to `dev`. Follow the operations guide, take a matching
+database and media backup, and keep the previous images available for rollback.
+Verify the live API and images and record the deployed commit. Respect any
+explicit request to limit work to discussion, review or development only.
+
 Delegate independent work to subagents when it improves speed or quality.
 
 ## Orientation
