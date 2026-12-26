@@ -37,7 +37,7 @@ const Message = ({ error, msg }: MessageProps) => {
         }, 45);
 
         return () => clearInterval(interval);
-    }, [msg]); //eslint-disable-line
+    }, [msg]);
 
     if (!show) {
         return null;

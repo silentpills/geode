@@ -10,8 +10,6 @@ import {
     Modal,
 } from "@componentsReact";
 
-import "react-datepicker/dist/react-datepicker.css";
-
 import {
     AntennaData,
     AntennaRadomeData,

@@ -281,8 +281,7 @@ const Table = ({
                                                                       val as string,
                                                                   ),
                                                               )
-                                                            : (String(val) ??
-                                                              "")
+                                                            : String(val ?? "")
                                                         : ""
                                                 }
                                                 className={`text-center max-w-[200px] overflow-visible text-ellipsis whitespace-nowrap

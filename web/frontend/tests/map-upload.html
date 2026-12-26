@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>GeoDE map and station file regression check</title>
+<!-- With frontend dependencies installed, run npm run dev -- --host 127.0.0.1
+     and visit /tests/map-upload.html. No tile, upload or API services required. -->
+<output id="result">Running…</output>
+<div id="map"></div>
+<div id="upload"></div>
+<script type="module">
+    import "/src/components/map/leafletAssets.ts";
+    import { createElement as h, createRef, useState } from "react";
+    import { createRoot } from "react-dom/client";
+    import L from "leaflet";
+    import { FeatureGroup, MapContainer, Marker } from "react-leaflet";
+    import MarkerClusterGroup from "react-leaflet-markercluster";
+    import SelectionControl from "/src/components/map/SelectionControl.tsx";
+    import Dropzone from "/src/components/Dropzone.tsx";
+
+    const result = document.getElementById("result");
+    const mapHost = document.getElementById("map");
+    const uploadHost = document.getElementById("upload");
+    const mapRoot = createRoot(mapHost);
+    const uploadRoot = createRoot(uploadHost);
+    const assert = (test, message) => {
+        if (!test) throw new Error(message);
+    };
+    async function waitFor(check, message) {
+        const end = Date.now() + 4000;
+        while (!check()) {
+            if (Date.now() > end) throw new Error(message);
+            await new Promise(resolve => setTimeout(resolve, 20));
+        }
+    }
+
+    async function draw(mode) {
+        const ref = createRef();
+        const feature = createRef();
+        const selected = [];
+        let mounted = false;
+        mapRoot.render(h(MapContainer, {
+            key: mode, ref, center: [1, 2], zoom: 4, maxZoom: 18,
+            style: {width: 480, height: 280},
+        }, h(FeatureGroup, {ref: feature}, h(SelectionControl, {
+            mode, markerSelected: false, onMounted: () => { mounted = true; },
+            onSelect: layer => selected.push(layer), setEditing() {}, onDeleted() {},
+        })), h(MarkerClusterGroup, null,
+            h(Marker, {position: [2, 3]}), h(Marker, {position: [2, 3.001]}))));
+        await waitFor(() => mounted && mapHost.querySelector(".marker-cluster"), "Map or cluster missing");
+        const map = ref.current;
+        const button = mapHost.querySelector(".leaflet-draw-draw-" + mode);
+        assert(button && getComputedStyle(button).backgroundImage !== "none", "Missing draw toolbar assets");
+        if (mode === "marker") {
+            button.click();
+            map.fire("click", {latlng: L.latLng(1, 2)});
+            assert(selected.length === 1 && selected[0].getLatLng().equals([1, 2]), "Wrong marker");
+            await waitFor(() => selected[0].getElement()?.naturalWidth > 0, "Missing marker PNG");
+            selected[0].setLatLng([2, 3]);
+            map.fire("draw:edited", {layers: feature.current});
+            assert(selected.length === 2 && selected[1].getLatLng().equals([2, 3]), "Edit lost");
+        } else {
+            const polygon = new L.Draw.Polygon(map);
+            polygon.enable();
+            for (const pair of [[0, 0], [1, 0], [1, 1]]) polygon.addVertex(L.latLng(...pair));
+            polygon.completeShape();
+            assert(selected.length === 1 && selected[0].getLatLngs()[0].length === 3, "Wrong polygon");
+        }
+        assert(feature.current.hasLayer(selected[0]), "Feature group lost selection");
+    }
+
+    function Upload() {
+        const [file, setFile] = useState();
+        return h(Dropzone, {file, setFile});
+    }
+    function files(...names) {
+        const data = new DataTransfer();
+        for (const name of names) data.items.add(new File(["fixture"], name, {type: "text/plain"}));
+        return data;
+    }
+
+    try {
+        await draw("marker");
+        await draw("polygon");
+        mapRoot.unmount();
+        uploadRoot.render(h(Upload));
+        await waitFor(() => uploadHost.querySelector("input"), "File input missing");
+        const input = uploadHost.querySelector("input");
+        assert(!input.multiple, "Picker permits multiple station files");
+        input.files = files("station.info").files;
+        input.dispatchEvent(new Event("change", {bubbles: true}));
+        await waitFor(() => uploadHost.textContent.includes("station.info"), "Picker failed");
+        const drop = (...names) => input.parentElement.dispatchEvent(new DragEvent("drop", {
+            bubbles: true, cancelable: true, dataTransfer: files(...names),
+        }));
+        drop("first.info", "second.info");
+        await waitFor(() => uploadHost.querySelector("[role=alert]"), "Extra files silently accepted");
+        assert(!uploadHost.textContent.includes(".info"), "Ambiguous selection retained");
+        drop("replacement.info");
+        await waitFor(() => uploadHost.textContent.includes("replacement.info"), "File drop failed");
+        assert(!uploadHost.querySelector("[role=alert]"), "Old error retained");
+        uploadRoot.unmount();
+        result.textContent = "PASS";
+    } catch (error) {
+        result.textContent = "FAIL — " + error.message;
+        throw error;
+    }
+</script>
+</html>

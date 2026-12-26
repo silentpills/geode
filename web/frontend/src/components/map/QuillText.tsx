@@ -41,7 +41,7 @@ const QuillText = ({ value, setValue, clase }: QuillTextProps) => {
     const host = useRef<HTMLDivElement>(null);
     const editor = useRef<Quill | null>(null);
     const onChange = useRef(setValue);
-    const lastValue = useRef<string>();
+    const lastValue = useRef<string | undefined>(undefined);
 
     // AddVisitModal supplies a fresh callback on each render.
     useLayoutEffect(() => {

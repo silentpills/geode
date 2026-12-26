@@ -422,10 +422,9 @@ const MapMarkers = ({
                 )
                 .filter((station) => station !== undefined);
             setStationsWithOverlap(stationsWithOverlapArray);
-            let auxExistsSimilar = false;
             const clusters: StationData[][] = [];
             for (let i = 0; i < overlappedStations.length; i += 1) {
-                auxExistsSimilar = false;
+                let auxExistsSimilar = false;
                 const auxClusterIndexes: number[] = overlappedStations
                     .map((station, index) =>
                         station.api_id === overlappedStations[i].api_id

@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from "react";
-import { EditControl } from "react-leaflet-draw";
+import SelectionControl from "./SelectionControl";
 import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
 
 import L from "leaflet";
@@ -26,10 +26,6 @@ import {
     StationServiceData,
     StationData,
 } from "@types";
-
-import iconUrl from "leaflet/dist/images/marker-icon.png";
-import shadowUrl from "leaflet/dist/images/marker-shadow.png";
-import iconRetinaUrl from "leaflet/dist/images/marker-icon-2x.png";
 
 interface MapModalProps {
     setShowMapModal: React.Dispatch<
@@ -202,15 +198,15 @@ const MapModal = ({
 
     const memoizedEditControl = React.useMemo(
         () => (
-            <EditControl
-                position="topright"
-                onCreated={(e) => {
-                    handleDrawPolygon(e);
-                    setIsMarkerSelected(true);
-                    setCurrentMarker({
-                        lat: e.layer._latlng.lat,
-                        lng: e.layer._latlng.lng,
-                    });
+            <SelectionControl
+                mode={markerType}
+                markerSelected={isMarkerSelected}
+                onSelect={(layer) => {
+                    handleDrawPolygon({ layer });
+                    if (layer instanceof L.Marker) {
+                        setIsMarkerSelected(true);
+                        setCurrentMarker(layer.getLatLng());
+                    }
                 }}
                 onDeleted={() => {
                     setIsMarkerSelected(false);
@@ -248,41 +244,7 @@ const MapModal = ({
                         });
                     }
                 }}
-                onEdited={(e) => {
-                    const layer = e.layers.getLayers()[0];
-                    handleDrawPolygon({
-                        layer: layer,
-                    });
-                    setIsMarkerSelected(true);
-                    setCurrentMarker({
-                        lat: layer._latlng.lat,
-                        lng: layer._latlng.lng,
-                    });
-                }}
-                onEditStart={() => {
-                    setDisableButton(true);
-                }}
-                onEditStop={() => {
-                    setDisableButton(false);
-                }}
-                onDeleteStart={() => {
-                    setDisableButton(true);
-                }}
-                onDeleteStop={() => {
-                    setDisableButton(false);
-                }}
-                draw={{
-                    rectangle: false,
-                    polyline: false,
-                    circle: false,
-                    marker: markerType === "marker" && !isMarkerSelected,
-                    circlemarker: false,
-                    polygon: markerType === "polygon",
-                }}
-                edit={{
-                    featureGroup: featureGroupRef.current,
-                    remove: true,
-                }}
+                setEditing={setDisableButton}
             />
         ),
         [markerType, isMarkerSelected, handleDrawPolygon],
@@ -344,16 +306,6 @@ const MapModal = ({
             }
         }
     }, [formState]);
-
-    // icon config for leaflet issues
-
-    delete (L.Icon.Default.prototype as any)._getIconUrl;
-
-    L.Icon.Default.mergeOptions({
-        iconRetinaUrl,
-        iconUrl,
-        shadowUrl,
-    });
 
     return (
         <Modal

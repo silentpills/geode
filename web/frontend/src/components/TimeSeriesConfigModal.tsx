@@ -423,20 +423,6 @@ const TimeSeriesConfigModal = ({type, valueToModify, data, stationId, refetch, s
                 
                 ))}
             </div>
-            {false && (
-                <div className="w-8/12 self-center text-center">
-                File upload progress
-                <progress
-                    value={0}
-                    max="100"
-                ></progress>
-                <span
-                    id="progress-value"
-                    className="font-semibold"
-                ></span>
-                </div>
-            )}
-            
             <button
                 className="btn btn-success self-center w-3/12"
                 disabled={

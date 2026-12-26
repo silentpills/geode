@@ -167,7 +167,7 @@ const Rinex = () => {
             RINEX_FILTERS_STATE,
         );
 
-    const [operatorSelected, setOperatorSelected] = useState<string>("<"); // eslint-disable-line
+    const [operatorSelected, setOperatorSelected] = useState<string>("<");
 
     const [rinexFilterData, setRinexFilterData] = useState<
         RinexObject[] | undefined
@@ -436,7 +436,7 @@ const Rinex = () => {
     const handlePage = (page: number) => {
         if (page < 1 || page > pages) return;
 
-        let dataToPaginate: RinexObject[] = [];
+        let dataToPaginate: RinexObject[];
 
         if (rinexCheckbox && rinexFilterData) {
             dataToPaginate = problematicRinex ?? [];
@@ -491,7 +491,7 @@ const Rinex = () => {
     };
 
     const handleRinexData = () => {
-        let dataToPaginate: RinexObject[] = [];
+        let dataToPaginate: RinexObject[];
 
         if (rinexCheckbox && rinexFilterData) {
             const problematic = calculateProblematicRinex(

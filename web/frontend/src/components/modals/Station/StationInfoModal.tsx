@@ -174,8 +174,6 @@ const StationInfoModal = ({
     const PAGES_TO_SHOW = 2;
 
     const getAllStationInfo = async (totalCount: number, limit = 0) => {
-        let allData: StationInfoData[] = [];
-
         const newParams = {
             ...params,
             limit: limit,
@@ -187,9 +185,7 @@ const StationInfoModal = ({
             newParams,
         );
 
-        allData = [...res.data];
-
-        return allData;
+        return [...res.data];
     };
 
     const getStationInfo = async () => {

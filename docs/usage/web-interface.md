@@ -95,6 +95,9 @@ Track equipment configurations including receivers, antennas, and operational da
 
 Use the pencil icon to modify existing entries or the Add button for new records.
 
+Select one station.info file at a time. Dropping several files clears the
+selection and displays a warning so you can choose the intended file.
+
 When you upload a station.info file for a station, GeoDE imports rows whose
 four-character code matches that station. A file with no matching records
 returns a validation error and creates no equipment history.

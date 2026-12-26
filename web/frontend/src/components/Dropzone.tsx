@@ -1,4 +1,3 @@
-import { useEffect} from "react";
 import { useDropzone } from "react-dropzone";
 import { CloudArrowDownIcon } from "@heroicons/react/24/outline";
 
@@ -8,15 +7,14 @@ interface DropzoneProps {
 }
 
 const Dropzone = ({ file, setFile }: DropzoneProps) => {
-    const { acceptedFiles, getRootProps, getInputProps } = useDropzone({
-        maxFiles: 1,
+    const { getRootProps, getInputProps, fileRejections } = useDropzone({
+        multiple: false,
+        // Dropzone 20 accepts the first file in an oversized batch. Never
+        // silently pick one station file or submit an older selection.
+        onDrop: ([selected], rejected) => {
+            setFile(rejected.length ? undefined : selected);
+        },
     });
-
-    useEffect(() => {
-        if (acceptedFiles.length > 0) {
-            setFile(acceptedFiles[0]);
-        }
-    }, [acceptedFiles, setFile]);
 
     return (
         <section className="w-full p-2">
@@ -52,6 +50,9 @@ const Dropzone = ({ file, setFile }: DropzoneProps) => {
                     </>
                 )}
             </div>
+            {fileRejections.length > 0 && (
+                <p role="alert">Select one station info file at a time.</p>
+            )}
         </section>
     );
 };

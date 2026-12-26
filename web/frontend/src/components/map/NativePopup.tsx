@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import L from 'leaflet';
-import 'leaflet/dist/leaflet.css';
 
 interface NativePopupProps {
     map: L.Map;
@@ -12,19 +12,21 @@ interface NativePopupProps {
 }
 
 const NativePopup: React.FC<NativePopupProps> = ({ map, position, children, maxWidth, maxHeight, minWidth }) => {
+    const [content] = useState(() => document.createElement('div'));
+
     useEffect(() => {
         const popup = L.popup({ maxWidth, maxHeight, minWidth })
             .setLatLng(position)
-            .setContent(React.isValidElement(children) ? children.props.children : children);
+            .setContent(content);
 
         popup.openOn(map);
 
         return () => {
             map.closePopup(popup);
         };
-    }, [map, position, children, maxWidth, maxHeight, minWidth]);
+    }, [map, position, content, maxWidth, maxHeight, minWidth]);
 
-    return null;
+    return createPortal(children, content);
 };
 
 export default NativePopup;

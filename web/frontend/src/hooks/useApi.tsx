@@ -1,14 +1,12 @@
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { useUser } from "@hooks";
 
-const BASEURL: string = import.meta.env.VITE_API_URL;
-
 export default function useApi(
     token: string | null,
     logout: (href: boolean) => void,
 ): AxiosInstance {
     const axiosInstance = axios.create({
-        baseURL: BASEURL,
+        baseURL: import.meta.env.VITE_API_URL,
         headers: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${token ?? ""}`,

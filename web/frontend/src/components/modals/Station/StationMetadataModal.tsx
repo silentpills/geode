@@ -85,6 +85,12 @@ interface StationMetadataProps {
     refetch: () => void;
 }
 
+function formatCoordinate(value: number | string | null | undefined, digits: number) {
+    if (value == null || String(value).trim() === "") return "";
+    const coordinate = Number(value);
+    return Number.isFinite(coordinate) ? coordinate.toFixed(digits) : "";
+}
+
 const StationMetadataModal = ({
     close,
     station,
@@ -538,12 +544,12 @@ const StationMetadataModal = ({
             },
 
             station: {
-                lat: String(Number(stationData?.lat).toFixed(8)) ?? "",
-                lon: String(Number(stationData?.lon).toFixed(8)) ?? "",
-                height: String(Number(stationData?.height).toFixed(3)) ?? "",
-                auto_x: String(Number(stationData?.auto_x).toFixed(3)) ?? "",
-                auto_y: String(Number(stationData?.auto_y).toFixed(3)) ?? "",
-                auto_z: String(Number(stationData?.auto_z).toFixed(3)) ?? "",
+                lat: formatCoordinate(stationData?.lat, 8),
+                lon: formatCoordinate(stationData?.lon, 8),
+                height: formatCoordinate(stationData?.height, 3),
+                auto_x: formatCoordinate(stationData?.auto_x, 3),
+                auto_y: formatCoordinate(stationData?.auto_y, 3),
+                auto_z: formatCoordinate(stationData?.auto_z, 3),
             },
         };
     }, [stationType, monumentType, stationStatus, stationData, stationMeta]);
