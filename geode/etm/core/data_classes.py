@@ -279,7 +279,7 @@ class ModelingParameters(BaseDataClass):
     check_jump_collisions: bool = True
     # minimum number of days between jumps
     jump_min_days: int = 3
-    # years to add postseismic decays from jumps back in time
+    # Days before the first observation, or an absolute start date
     post_seismic_back_lim: Union[int, Date] = 365 * 5
 
     # General status of the fit process

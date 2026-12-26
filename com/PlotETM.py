@@ -96,10 +96,23 @@ def callback_etm_plot(job):
         tqdm.write(" -- Unhandled job exception:\n%s" % str(job.exception))
 
 
+def postseismic_lookback(value):
+    """Resolve a CLI lookback to the days or absolute Date used by EtmConfig."""
+    if value == "library":
+        return ModelingParameters().post_seismic_back_lim
+    if isinstance(value, str) and any(c in value for c in ("_", ".", "/")):
+        return process_date_str(value)
+    years = int(value)
+    if years < 0:
+        raise ValueError("the number of years must be nonnegative")
+    return years * 365
+
+
 def process_etm_station(stn, args_dict, from_kmz):
     """
     Fit and plot a single station on the selected processing worker.
-    args_dict is vars(args) plus two precomputed keys:
+    args_dict is vars(args) plus three precomputed keys:
+      _lookback    -> resolved postseismic days or absolute start date
       _plot_dates  -> result of process_plot_dates(args)
       _fit_dates   -> result of process_fit_dates(args)
     Returns (error_msg, query_output, station_id).
@@ -173,11 +186,9 @@ def process_etm_station(stn, args_dict, from_kmz):
             solution_options.filename = fname
             no_save_db = True
 
-        psb = args_dict["post_seismic_back"]
-        if isinstance(psb, str) and any(c in psb for c in ("_", ".", "/")):
-            time_back = process_date_str(psb)
-        else:
-            time_back = int(psb) * 365
+        time_back = args_dict.get("_lookback")
+        if time_back is None:  # Jobs queued before the CLI resolved the window.
+            time_back = postseismic_lookback(args_dict["post_seismic_back"])
 
         if from_kmz:
             config = EtmConfig(
@@ -491,6 +502,7 @@ def read_kml_or_kmz(
     s_score_mag_limit: float,
     filenames: str,
     str_format: str,
+    post_seismic_back_lim: int | Date = 0,
 ):
     # Check if the file is a KMZ (by its extension)
     if file_path.endswith(".kmz"):
@@ -555,14 +567,20 @@ def read_kml_or_kmz(
 
             dd = [Date(**d) for d in dd]
 
-            # now compute the s-score
+            # JumpManager cannot select a pre-observation event omitted here.
+            # Always retain the full observation span for in-series earthquakes.
+            first = min(dd)
+            if isinstance(post_seismic_back_lim, Date):
+                start = min(first, post_seismic_back_lim)
+            else:
+                start = first - post_seismic_back_lim
             score = ScoreTable(
                 cnn,
                 network_code,
                 station_code,
                 lat=coord[0][0],
                 lon=coord[1][0],
-                sdate=min(dd),
+                sdate=start,
                 edate=max(dd),
                 magnitude_limit=s_score_mag_limit,
             )
@@ -1098,10 +1116,13 @@ def main():
         "-post_back",
         "--post_seismic_back",
         type=str,
-        default=10,
-        metavar="years|date",
-        help="How many years (or date) since the start of the time series should the ETM fit postseismic "
-        "transients. Default is 10 years",
+        default=None,
+        metavar="years|date|library",
+        help="Look back before the first observation for M>=7 postseismic transients. "
+        "Default fit: 10 years. KML/KMZ catalogues start at the first file "
+        "observation unless a lookback is given. "
+        "Use library for the modular ETM default "
+        f"({ModelingParameters().post_seismic_back_lim // 365} years).",
     )
 
     parser.add_argument(
@@ -1350,6 +1371,17 @@ def main():
         print(" >> ERROR: --parallel and --interactive are incompatible. Exiting.")
         sys.exit(1)
 
+    from_kmz = args.stnlist[0].endswith(("kmz", "kml"))
+    explicit_lookback = args.post_seismic_back is not None
+    if not explicit_lookback:
+        # The fit has historically used 10 years for every station. For KML
+        # only the catalogue was narrower, even when fitting a shorter subset.
+        args.post_seismic_back = 10
+    try:
+        lookback = postseismic_lookback(args.post_seismic_back)
+    except ValueError as exc:
+        parser.error(f"-post_back: {exc}")
+
     cnn = dbConnection.Cnn("gnss_data.cfg", write_cfg_file=True)
 
     setup_etm_logging(level=VERBOSITY_MAP[args.verbosity])
@@ -1362,8 +1394,7 @@ def main():
     _h.setFormatter(logging.Formatter(" -- %(message)s"))
     _etm_logger.addHandler(_h)
 
-    from_kmz = False
-    if args.stnlist[0].endswith(("kmz", "kml")):
+    if from_kmz:
         # user selected database override
         stnlist = read_kml_or_kmz(
             cnn,
@@ -1372,11 +1403,11 @@ def main():
             args.s_score_mag_limit,
             args.filename,
             args.format,
+            post_seismic_back_lim=lookback if explicit_lookback else 0,
         )
 
         print(" >> Station from kml/kmz file %s" % args.stnlist[0], file=sys.stderr)
         print_columns([stationID(item) for item in stnlist])
-        from_kmz = True
     else:
         stnlist = process_stnlist(cnn, args.stnlist)
 
@@ -1396,6 +1427,7 @@ def main():
     Config.run_parallel = args.parallel
 
     args_dict = vars(args).copy()
+    args_dict["_lookback"] = lookback
     args_dict["_plot_dates"] = plot_dates
     args_dict["_fit_dates"] = process_fit_dates(args)
 

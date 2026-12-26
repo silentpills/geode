@@ -103,6 +103,14 @@ stored normal equations offline. Reweighting clears the old solution,
 covariance and interpolated fields. Run `solve` again before reporting results.
 Commands that query new stations or earthquakes still require the database.
 
+For a solved stack, `plot field` pairs arrows with stations by network and
+station code, even when individual earthquake fields use a different station
+order. In `plot sigmas`, missing covariance values suppress the corresponding
+ellipse. Interpolation can produce a negative variance along one axis. The
+display clips that axis to zero and leaves the stored solution unchanged.
+Use `plot_etm net.test plots` with the processing database available to save
+a station-specific PNG inside `plots/`.
+
 A version 2 `.etms` file is a ZIP archive. Its `session.json` records the
 stations, source metadata, earthquake identities, constraints, component order,
 units, command history, and shared references. Typed NumPy arrays preserve

@@ -148,3 +148,52 @@ boundary, multi-station station-info filtering, and explicit and default PPP
 CLI arguments. On Gauss, compressed variants of NTUS RINEX 3 and DAEJ RINEX 2
 observations produced byte-identical results to independent decompression with
 the local GAMIT Hatanaka tool. This comparison ended before GFZRNX and GPSPACE.
+
+## December 26, 2026
+
+Reviewed upstream `fb5bdf8..3290b47` for selective integration into `dev`.
+
+- Adapted `6524b1f` to the fork's single-station S-score cache. Extract one
+  scalar per classification before replacing a stale record. A multi-value
+  result fails before the deletion. This fork has no separate batch scan.
+- Adapted `4fae216` to the shell's station-specific PNG output, `a63710c` to
+  preserve constraint order during field interpolation and station mapping,
+  and `a6a87e6` to handle negative or missing variance in plotted ellipses.
+  The fork already restores both axis limits. The solve is unchanged.
+- Reviewed the earlier `681a220` lookback change and upstream ADR-0027.
+  Keep the existing 10-year PlotETM database default and the historical
+  KML/KMZ observation-only catalogue. Explicit KML/KMZ lookbacks now reach
+  the catalogue query. Resolve `-post_back library` to the modular library's
+  five-year setting before dispatch. The legacy web API calls `pyETM` and
+  `pyOkada.ScoreTable`, which independently queries five years of M ≥ 7
+  history. See the [CLI guide](docs/usage/cli-reference.md).
+- Defer the vertical-velocity prior, new earthquake constraints, GLS,
+  stacker restructuring and VCE removal pending separate scientific review.
+  RINGO block parsing (`4ca134e`) targets an absent RinexQC module.
+
+`geode/tests/test_etm_upstream.py` covers the S-score cache, catalogue
+windows, station order, uncertainty display and plot output folder using
+offline fixtures.
+
+### Reproducing the station sensitivity comparison
+
+Fetch the fork's `main` history so Git can read the two reference files at
+`3290b47`. From the repository root on `dev`, run
+`pixi run --locked python tools/compare_etm_sensitivity.py`. The script reads
+only JSON from that commit. It reuses the supplied epochs, design matrices,
+inlier masks and observation sigmas in independent weighted fits. It neither
+connects to a database nor runs the upstream network stacker.
+
+| Vertical fit | Rate (mm/yr) | Formal sigma (mm/yr) | Largest fitted shift (mm) |
+| --- | ---: | ---: | ---: |
+| SAJA, full design | -2.042 | 0.242 | 0 |
+| SAJA, omit 2010 Maule decay | +2.474 | 0.027 | 3.838 |
+| SAJA, full design plus 2 mm/yr prior | -2.013 | 0.240 | 0.023 |
+| IGM1, full design | +1.103 | 0.051 | 0 |
+| IGM1, full design plus 2 mm/yr prior | +1.102 | 0.051 | 0.002 |
+
+Shifts are relative to each station's full unregularized fit. The Maule
+column tests the effect of shortening the SAJA lookback in isolation.
+Its removal reverses the rate sign even though the formal sigma shrinks.
+These sigmas assume independent observations. They omit correlated noise
+and model choice. The two series alone cannot calibrate a network prior.

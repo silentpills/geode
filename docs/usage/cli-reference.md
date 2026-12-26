@@ -214,6 +214,7 @@ Plot Extended Trajectory Model (ETM) for stations.
 | `-rp`, `--remove_polynomial` | Remove polynomial terms |
 | `-win {range}` | Time window (yyyy/mm/dd, yyyy.doy, or integer N for last N epochs) |
 | `-q {type}` | Query ETM: "model" or "solution" (output in XYZ) |
+| `-post_back`, `--post_seismic_back` | Years, absolute date or `library` for the pre-observation earthquake window |
 | `-gamit {stack}` | Plot GAMIT time series for specified stack |
 | `-lang {ENG\|ESP}` | Plot language |
 | `-hist` | Plot histogram of residuals |
@@ -239,3 +240,36 @@ pixi run --locked python -m com.PlotETM station -gamit stack_name
 # Query model at specific dates
 pixi run --locked python -m com.PlotETM station -q model -win 2024/01/01 2024/12/31
 ```
+
+### Reproducing a postseismic fit
+
+A large earthquake before the first observation can still affect a station's
+estimated motion. `-post_back` sets how far back to consider these events
+(M ≥ 7). Each year here is 365 days. A value of `0` limits the search to the
+observation span. You can also give an absolute start date such as `2010/01/01`.
+
+| Input | Default pre-observation catalogue window |
+| --- | --- |
+| PlotETM with database station metadata | 10 years |
+| PlotETM with KML or KMZ metadata | 0 years |
+| Modular ETM library, also selected by `-post_back library` | 5 years |
+| Web station plots using the legacy ETM | 5 years |
+
+Use an explicit number for repeatable work. The library option follows the
+installed version. Matching the window alone does not guarantee identical
+results across the web and CLI engines. To compare two fits without loading
+or saving fitted ETMs, use separate output folders and keep the observations,
+station metadata and earthquake catalogue fixed.
+
+```bash
+mkdir -p plots-5y plots-10y
+pixi run --locked python -m com.PlotETM net.test -post_back 5 -no_save -dir plots-5y
+pixi run --locked python -m com.PlotETM net.test -post_back 10 -no_save -dir plots-10y
+```
+
+The processing database can still cache individual earthquake scores. For
+KML/KMZ input, the default catalogue starts at the first observation in the
+file. A fit restricted to a later subset still considers up to 10 years of
+earlier events in that catalogue. An explicit lookback now applies both to
+the catalogue query and the fit. Use `-post_back 0` to exclude all events
+before the fitted span.

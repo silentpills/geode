@@ -350,8 +350,9 @@ class EtmStackerShell(cmd.Cmd):
                     if len(parts) > 1:
                         folder = parts[1]
                         print(f"Will save ETM for station {stationID(stn)} in {folder}")
-                        if not os.path.exists(folder):
-                            os.makedirs(folder)
+                        os.makedirs(folder, exist_ok=True)
+                        # An empty basename selects the station-specific plot name.
+                        folder = os.path.join(folder, "")
                     else:
                         folder = None
 

@@ -513,7 +513,7 @@ class FieldVisualizer:
 
         ellipses = []
         for j in range(ve_flat.size):
-            if np.isnan(ve_flat[j]) or np.isnan(vn_flat[j]):
+            if not np.isfinite([ve_flat[j], vn_flat[j], cov_flat[j]]).all():
                 continue
 
             # Build 2x2 covariance matrix
@@ -521,8 +521,10 @@ class FieldVisualizer:
                 [[ve_flat[j] ** 2, cov_flat[j]], [cov_flat[j], vn_flat[j] ** 2]]
             )
 
-            # Eigenvalue decomposition
+            # Independent interpolation of sigmas and covariance can yield a
+            # negative eigenvalue. Clip only for drawing, leaving the fit intact.
             eigenvalues, eigenvectors = np.linalg.eigh(cov_2x2)
+            eigenvalues = np.maximum(eigenvalues, 0.0)
 
             # Sort by eigenvalue
             order = eigenvalues.argsort()[::-1]

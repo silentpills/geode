@@ -163,8 +163,11 @@ class ScoreTable(object):
                     event_id=j["id"],
                 )
 
-                # capture co-seismic and post-seismic scores
-                s_score, p_score = score.score(lat, lon)
+                # A mask lookup returns one-element arrays, even at one station.
+                # Require exactly one value before replacing a stale cache row.
+                co, post = score.score(lat, lon)
+                s_score = float(np.asarray(co).item())
+                p_score = float(np.asarray(post).item())
 
                 if j["hash"] is not None:
                     cnn.delete(
@@ -179,8 +182,8 @@ class ScoreTable(object):
                         event_id=j["id"],
                         network_code=network_code,
                         station_code=station_code,
-                        coseismic=float(s_score),
-                        postseismic=float(p_score),
+                        coseismic=s_score,
+                        postseismic=p_score,
                         hash=crc32(str(a) + str(b) + str(POST_SEISMIC_SCALE_FACTOR)),
                     )
                 except ForeignKeyViolation:

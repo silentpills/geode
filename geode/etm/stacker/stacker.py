@@ -1449,6 +1449,8 @@ class EtmStacker:
 
     def plot_grid_result(self, sigmas=False):
         input_names = [stationID(stn) for stn in self.stations]
+        # Field columns follow constraint order, which can differ between decays.
+        columns = {name: i for i, name in enumerate(input_names)}
         input_lon = [stn.lon for stn in self.stations]
         input_lat = [stn.lat for stn in self.stations]
 
@@ -1487,12 +1489,7 @@ class EtmStacker:
                         if ff.base_type == ConstraintType.POSTSEISMIC
                     ]:
                         if ifield.event == f.event:
-                            idx = np.isin(
-                                np.array([stationID(stn) for stn in self.stations]),
-                                np.array(
-                                    [stationID(stn) for stn in f.constrain_stations]
-                                ),
-                            )
+                            idx = [columns[stationID(s)] for s in f.constrain_stations]
                             # pick the max relaxation and use it a dt
                             r_field += f.enu_field * np.log10(
                                 1 + self.config.relaxation.max() / f.relaxation
@@ -1505,10 +1502,7 @@ class EtmStacker:
                     postseismic.append(ifield.event.id)
                     fields.append(r_field)
                 else:
-                    idx = np.isin(
-                        np.array([stationID(stn) for stn in self.stations]),
-                        np.array([stationID(stn) for stn in ifield.constrain_stations]),
-                    )
+                    idx = [columns[stationID(s)] for s in ifield.constrain_stations]
                     # assign values to where they belong
                     parameters[:, idx] = ifield.constrained_parameters
                     fields.append(ifield.enu_field)
@@ -1647,7 +1641,7 @@ class EtmStacker:
 
                     self.fields.append(
                         EtmStackerField.create_field(
-                            self.stations,
+                            constraint.station_list,
                             self.solution,
                             self.covariance,
                             self.grids,
