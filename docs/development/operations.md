@@ -69,16 +69,37 @@ throughout with `docker compose -p <target-project> --env-file <target-env>`.
 The bundled PostgreSQL service is built from `database/Dockerfile`. It uses a
 digest-pinned PostgreSQL 19 Alpine image and Alpine's maintained `gosu` to
 switch users. The build checks that this switch succeeds. Keep the official
-entrypoint and the database volume. Refresh the base digests in that file and
-`web/frontend/Dockerfile` when reviewing patches. Rebuild with `--pull --no-cache`
-for a package-only refresh, since cached package layers do not check for updates.
+entrypoint and the database volume. Refresh the base digests in that file,
+`web/backend/Dockerfile` and `web/frontend/Dockerfile` when reviewing patches.
+Rebuild with `--pull --no-cache` for a package-only refresh, since cached
+package layers do not check for updates.
+
+The backend uses Ubuntu 26.04 LTS for the runtime and Supervisor. Django,
+Gunicorn and Celery use the locked Pixi Python 3.13 environment. The web
+broker runs Redis 8.2 from the digest-pinned official Debian image. The build
+copies only the server and CLI, then checks both against Ubuntu's runtime
+libraries. Review the [Redis release notes](https://github.com/redis/redis/blob/8.2/00-RELEASENOTES)
+when updating this pin. APT updates do not patch these binaries. Redis runs
+as a separate process. Before distributing a backend image, review the
+[Redis 8 license options](https://redis.io/legal/licenses/) and the applicable
+notice and source requirements for the chosen license.
 
 For a same-major update, back up, update the reviewed `dev` checkout and rebuild:
 
 ```bash
 docker compose --profile bundled-db up --build -d --wait
 docker compose exec backend python manage.py doctor
+docker compose exec backend redis-server --version
+docker compose exec backend sh -c '
+  if [ -n "$REDIS_PASSWORD" ]; then export REDISCLI_AUTH="$REDIS_PASSWORD"; fi
+  redis-cli -h 127.0.0.1 ping
+'
+docker compose exec backend celery -A config.celery inspect ping --timeout 5
 ```
+
+Expect a Redis `PONG` and a worker response. Confirm a successful
+`api.tasks.update_gaps_status_periodic` run in the backend logs after at
+least one ten-second interval.
 
 Omit the profile for external PostgreSQL. Failed migrations stop the backend;
 inspect logs and repair the cause instead of marking migrations applied manually.
@@ -121,7 +142,7 @@ share a solve group, so backend tests and Docker use the same Python and library
 versions. The runtime excludes pytest, Ruff, and other development tools.
 SQLite is constrained to a compatible current library; an old monolithic
 package previously shadowed `libsqlite` and broke Python/pre-commit imports.
-The frontend uses Node 22 with `npm ci` and its committed package lock.
+The frontend uses Node 26 with `npm ci` and its committed package lock.
 
 For an intentional Python update, edit `pixi.toml` or run `pixi update <packages>`, review
 `pixi.lock`, and run the checks in [Contributing](contributing.md). Keep the Pixi
