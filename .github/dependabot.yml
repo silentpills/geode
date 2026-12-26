@@ -42,3 +42,14 @@ updates:
     schedule:
       interval: monthly
     labels: ["dependencies"]
+
+  # Same-major PostgreSQL base and digest updates for the bundled database.
+  - package-ecosystem: docker
+    directory: "/database"
+    target-branch: dev
+    schedule:
+      interval: monthly
+    labels: ["dependencies"]
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
