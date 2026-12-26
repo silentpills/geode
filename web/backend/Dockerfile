@@ -14,7 +14,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 ARG USER_ID_TO_SAVE_FILES=1000
 ARG GROUP_ID_TO_SAVE_FILES=1000
 # Ubuntu includes an unprivileged user at UID 1000; replace it with the application user.
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates supervisor redis-server \
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends ca-certificates supervisor redis-server \
     && rm -rf /var/lib/apt/lists/* \
     && if id ubuntu >/dev/null 2>&1; then userdel -r ubuntu; fi \
     && if getent group ubuntu >/dev/null; then groupdel ubuntu; fi \

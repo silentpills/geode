@@ -66,6 +66,13 @@ in the rehearsal above. Then bring up the complete target project, run
 before using the new instance. Use the same project name and environment file
 throughout with `docker compose -p <target-project> --env-file <target-env>`.
 
+The bundled PostgreSQL service is built from `database/Dockerfile`. It uses a
+digest-pinned PostgreSQL 19 Alpine image and Alpine's maintained `gosu` to
+switch users. The build checks that this switch succeeds. Keep the official
+entrypoint and the database volume. Refresh the base digests in that file and
+`web/frontend/Dockerfile` when reviewing patches. Rebuild with `--pull --no-cache`
+for a package-only refresh, since cached package layers do not check for updates.
+
 For a same-major update, back up, update the reviewed `dev` checkout and rebuild:
 
 ```bash
@@ -99,6 +106,11 @@ fails on vulnerabilities or an empty dependency selection. Conda native packages
 are outside that audit; the Docker workflow also reports image vulnerabilities
 with Trivy. Frontend security advisories require reviewing the npm dependency
 tree; do not apply `npm audit fix --force` without checking compatibility.
+
+The frontend uses React Router 7. The `react-pdf-html` override in
+`web/frontend/package.json` selects the patched HTML parser. Check rich text,
+lists and formatting in a generated station PDF when changing it. Remove the
+override once the renderer itself requires a patched parser.
 
 The SFTP downloader uses password authentication without verifying the server's
 host key. Use an authenticated HTTPS source for transfers that require server

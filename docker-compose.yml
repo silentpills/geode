@@ -26,7 +26,7 @@ x-db-environment: &db-environment
 
 services:
   postgres:
-    image: postgres:19.0-alpine
+    build: ./database
     profiles: [bundled-db]
     entrypoint: ["/bin/sh", "/usr/local/bin/geode-start-postgres"]
     command: ["postgres"]
