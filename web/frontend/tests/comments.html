@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>GeoDE comment editor regression check</title>
+<!-- With the frontend dependencies installed, run npm run dev -- --host 127.0.0.1
+     and visit /tests/comments.html. This fixture never connects to the API. -->
+<output id="result">Running…</output>
+<div id="host"></div>
+<script type="module">
+    import { createElement, StrictMode } from "react";
+    import { flushSync } from "react-dom";
+    import { createRoot } from "react-dom/client";
+    import Quill from "quill";
+    import QuillText from "/src/components/map/QuillText.tsx";
+    import { classHtml } from "/src/utils/index.ts";
+
+    const result = document.getElementById("result");
+    const host = document.getElementById("host");
+    const root = createRoot(host);
+    const changes = [];
+    const load = (value) => flushSync(() => root.render(createElement(
+        StrictMode, null, createElement(QuillText, {
+            value, setValue: (html) => changes.push(html), clase: "fixture",
+        }),
+    )));
+    const expect = (condition, message) => {
+        if (!condition) throw new Error(message);
+    };
+    const save = () => new DOMParser().parseFromString(classHtml(changes.at(-1)), "text/html").body;
+
+    try {
+        load('<p><span class="ql-size-large">Station</span> <a href="https://example.org">notes</a></p>' +
+            '<ul class="list-disc"><li>One</li></ul><ol><li>Two</li></ol><ul><li>Three</li></ul>' +
+            '<pre class="ql-syntax">x &lt; y\nline two\n</pre><blockquote>Visit</blockquote>' +
+            '<p style="color:red"><a href="file:///local">Untrusted</a></p>');
+        expect(host.querySelectorAll(".ql-toolbar").length === 1, "Duplicate toolbar");
+        expect(!host.querySelector('.ql-editor [href^="file:"]'), "Disallowed link in editor");
+        expect(changes.length === 0, "Loading wrote to form");
+        const editor = Quill.find(host.querySelector(".ql-container"));
+        editor.insertText(0, "A", "user");
+        expect(changes.length === 1, "Expected one change");
+        load(changes[0]);
+        expect(Quill.find(host.querySelector(".ql-container")) === editor, "Remounted while typing");
+        const saved = save();
+        expect(saved.querySelector(".ql-size-large") && saved.querySelector('a[href="https://example.org"]'),
+            "Lost formatting or approved link");
+        expect(saved.querySelector("blockquote")?.textContent === "Visit", "Lost quotation");
+        expect(saved.querySelector("pre.ql-syntax")?.textContent === "x < y\nline two\n", "Lost code lines");
+        expect(saved.querySelectorAll("ul.list-disc").length === 2 &&
+            saved.querySelector("ol.list-decimal > li")?.textContent === "Two", "List kinds changed");
+        expect(!saved.querySelector(".ql-ui, .ql-cursor, [data-list], [style], [href^='file:']"),
+            "Editor internals or unsupported markup saved");
+        load("");
+        editor.history.undo();
+        expect(editor.getText() === "\n" && changes.length === 1, "Previous comment restored after reset");
+        load(saved.innerHTML);
+        editor.insertText(0, "B", "user");
+        expect(save().querySelector("pre")?.textContent === saved.querySelector("pre").textContent,
+            "Code changed after reopening");
+        expect(save().querySelectorAll("ul").length === 2, "Bullets changed after reopening");
+        root.unmount();
+        expect(!host.children.length, "Editor was not removed");
+        result.textContent = "PASS";
+    } catch (error) {
+        result.textContent = "FAIL — " + error.message;
+        throw error;
+    }
+</script>
+</html>
