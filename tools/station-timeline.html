@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+        http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"
+    />
+    <title>GeoDE • Station offsets</title>
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+        body {
+            margin: 0;
+            background: #edf3f5;
+            color: #143445;
+            font:
+                16px/1.5 system-ui,
+                sans-serif;
+        }
+        main {
+            max-width: 1050px;
+            margin: auto;
+            padding: 5vw 3vw;
+        }
+        article {
+            border: 1px solid #d4e1e8;
+            border-radius: 20px;
+            background: white;
+            padding: clamp(14px, 4vw, 40px);
+        }
+        header,
+        nav,
+        .dates {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+        small,
+        .dates {
+            color: #47677b;
+        }
+        h1 {
+            font-size: clamp(1.65rem, 4vw, 2.5rem);
+            letter-spacing: -0.04em;
+            margin: 0.2em 0;
+        }
+        h2 {
+            font-size: 1.1rem;
+            margin: 0;
+        }
+        label {
+            font-weight: 600;
+        }
+        input {
+            display: block;
+            max-width: 100%;
+            margin-top: 0.4em;
+        }
+        button,
+        input::file-selector-button {
+            font: inherit;
+            font-weight: 600;
+            padding: 0.5em 0.9em;
+            border: 1px solid #c0d6dd;
+            border-radius: 7px;
+            background: white;
+            color: #144459;
+            cursor: pointer;
+        }
+        button:hover,
+        button[aria-pressed="true"],
+        input::file-selector-button:hover {
+            background: #15576c;
+            color: white;
+        }
+        button:focus-visible,
+        input:focus-visible {
+            outline: 3px solid #ea8a32;
+            outline-offset: 3px;
+        }
+        #track {
+            position: relative;
+            margin: 14px 18px 0;
+            background: repeating-linear-gradient(
+                to right,
+                #e5edef,
+                #e5edef 1px,
+                transparent 1px,
+                transparent 10%
+            );
+        }
+        #track button {
+            position: absolute;
+            transform: translateX(-50%);
+            padding: 0;
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            font-size: 14px;
+        }
+        #track button[data-fit="true"] {
+            border: 3px solid #168678;
+        }
+        #track button[data-fit="false"] {
+            border: 2px dashed #b76529;
+        }
+        #track button[aria-pressed="true"] {
+            box-shadow: 0 0 0 4px #cfe2ec;
+        }
+        #track:before {
+            content: "";
+            position: absolute;
+            top: 23px;
+            left: 0;
+            right: 0;
+            height: 2px;
+            background: #7894a1;
+        }
+        #detail {
+            margin: 20px 0;
+            padding: 18px 24px;
+            border-radius: 12px;
+            background: #e4f5f0;
+            overflow-wrap: anywhere;
+        }
+        #detail p {
+            margin: 0.35em 0 0;
+        }
+        .list {
+            overflow: auto;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            white-space: nowrap;
+        }
+        th,
+        td {
+            padding: 10px;
+            border-bottom: 1px solid #e2eaee;
+        }
+        th {
+            font-size: 0.82rem;
+            color: #557281;
+        }
+        tr.selected {
+            background: #eff9f8;
+        }
+        footer {
+            margin-top: 16px;
+        }
+        .dates {
+            font-size: 0.9rem;
+        }
+        #error {
+            color: #9a352a;
+        }
+    </style>
+    <main>
+        <header>
+            <div>
+                <small>GeoDE &nbsp; / &nbsp; OFFLINE PREVIEW</small>
+                <h1>Station offsets</h1>
+            </div>
+            <button id="demo">Reset to sample</button>
+        </header>
+        <article>
+            <nav>
+                <div>
+                    <h2 id="source"></h2>
+                    <small id="summary"></small>
+                </div>
+                <label
+                    >Open time series JSON<input
+                        id="file"
+                        type="file"
+                        accept=".json,application/json"
+                /></label>
+            </nav>
+            <p id="error" role="alert"></p>
+            <div id="track" aria-label="Events in date order"></div>
+            <div class="dates">
+                <span id="first"></span><span id="last"></span>
+            </div>
+            <section id="detail" aria-live="polite"></section>
+            <div class="list">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>UTC · year / day</th>
+                            <th>Offset</th>
+                            <th>Fit flag</th>
+                            <th>Action</th>
+                            <th>Relaxation (yr)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rows"></tbody>
+                </table>
+            </div>
+            <footer>
+                <small
+                    >Dates span the supplied offsets. No station coverage or
+                    network support is inferred. The Json download omits fit and
+                    action. Files stay in this tab.</small
+                >
+            </footer>
+        </article>
+    </main>
+    <script>
+        "use strict";
+        const el = (id) => document.getElementById(id);
+        const node = (tag, value) => {
+            const e = document.createElement(tag);
+            e.textContent = value;
+            return e;
+        };
+        const labels = new Map([
+            [-1, "Undetermined"],
+            [1, "Mechanical (manual)"],
+            [2, "Antenna change"],
+            [5, "Reference frame change"],
+            [10, "Co+postseismic"],
+            [15, "Coseismic only"],
+            [20, "Postseismic only"],
+        ]);
+        const sample = {
+            etm_params: {
+                jumps: [
+                    { Year: 2019, DOY: 32, type: 2, action: "A", fit: true },
+                    {
+                        Year: 2020,
+                        DOY: 60,
+                        type: 10,
+                        action: "+",
+                        fit: true,
+                        relaxation: [0.05, 1],
+                    },
+                    { Year: 2020, DOY: 60, type: 1, action: "-", fit: false },
+                    { Year: 2020, DOY: 366, type: 5, action: "A", fit: true },
+                    { Year: 2022, DOY: 101, type: 15, action: "A", fit: false },
+                    { Year: 2023, DOY: 245, type: 2, action: "A", fit: true },
+                ],
+            },
+        };
+        function parse(data) {
+            const config = Array.isArray(data?.etm_params?.jumps);
+            const items = config ? data.etm_params.jumps : data?.Jumps;
+            if (!Array.isArray(items) || items.length > 1000)
+                throw Error(
+                    "Expected at most 1,000 jumps in a GeoDE time series export or API response.",
+                );
+            return items
+                .map((j) => {
+                    const y = config ? j.Year : j.jump_date.year,
+                        d = config ? j.DOY : j.jump_date.doy;
+                    const t = Date.UTC(y, 0, d);
+                    if (
+                        !Number.isInteger(y) ||
+                        y < 1000 ||
+                        y > 9999 ||
+                        !Number.isInteger(d) ||
+                        d < 1 ||
+                        d > 366 ||
+                        new Date(t).getUTCFullYear() !== y
+                    )
+                        throw Error("Invalid event date.");
+                    const type = config ? j.type : j.jump_type;
+                    const title =
+                        config && typeof j.type_name === "string"
+                            ? j.type_name
+                            : (labels.get(type) ?? "Unknown offset");
+                    const fit =
+                        config && typeof j.fit === "boolean" ? j.fit : null;
+                    const action =
+                        config && typeof j.action === "string"
+                            ? j.action
+                            : "Unavailable";
+                    const relax =
+                        Array.isArray(j.relaxation) &&
+                        j.relaxation.length &&
+                        j.relaxation.every(Number.isFinite)
+                            ? j.relaxation.join(", ")
+                            : "—";
+                    return {
+                        t,
+                        day: y + " / " + String(d).padStart(3, "0"),
+                        date: new Date(t).toISOString().slice(0, 10),
+                        title,
+                        fit,
+                        action,
+                        relax,
+                        note:
+                            typeof j.metadata === "string"
+                                ? j.metadata.slice(0, 500)
+                                : "",
+                    };
+                })
+                .sort((a, b) => a.t - b.t);
+        }
+        let events = [],
+            generation = 0;
+        function select(i) {
+            const e = events[i];
+            Array.from(el("rows").children).forEach((row, k) => {
+                row.classList.toggle("selected", k === i);
+                row.querySelector("button").setAttribute(
+                    "aria-pressed",
+                    k === i,
+                );
+                el("track").children[k].setAttribute("aria-pressed", k === i);
+            });
+            el("detail").replaceChildren(
+                node("h2", e.date + " · " + e.title),
+                node(
+                    "p",
+                    e.fit === null
+                        ? "Fit flag unavailable"
+                        : e.fit
+                          ? "Marked for fitting"
+                          : "Excluded from fit",
+                ),
+            );
+            if (e.note) el("detail").append(node("p", e.note));
+        }
+        function layout() {
+            const track = el("track"),
+                ends = [];
+            if (!events.length) {
+                track.style.height = "0";
+                return;
+            }
+            const span = events.at(-1).t - events[0].t;
+            events.forEach((e, i) => {
+                const pct = span ? (100 * (e.t - events[0].t)) / span : 50;
+                const x = (track.clientWidth * pct) / 100;
+                let n = ends.findIndex((end) => end < x);
+                if (n < 0) n = ends.length;
+                ends[n] = x + 39;
+                Object.assign(track.children[i].style, {
+                    top: 8 + 40 * n + "px",
+                    left: pct + "%",
+                });
+            });
+            track.style.height = 8 + 40 * ends.length + "px";
+        }
+        function show(list, source) {
+            events = list;
+            el("error").textContent = "";
+            el("source").textContent = source;
+            el("summary").textContent =
+                list.length + " offsets · full event span";
+            el("track").replaceChildren();
+            el("rows").replaceChildren();
+            el("first").textContent = list[0]?.date ?? "";
+            el("last").textContent = list.at(-1)?.date ?? "";
+            el("detail").textContent = "No offsets to display.";
+            list.forEach((e, i) => {
+                const b = node("button", String(i + 1));
+                b.dataset.fit = e.fit;
+                b.setAttribute(
+                    "aria-label",
+                    "Select event " + (i + 1) + " " + e.date + " " + e.title,
+                );
+                b.title = e.date + " · " + e.title;
+                const c = b.cloneNode(true);
+                c.onclick = b.onclick = () => select(i);
+                el("track").append(b);
+                const row = document.createElement("tr"),
+                    cell = document.createElement("td");
+                cell.append(c);
+                row.append(cell);
+                for (const v of [
+                    e.day,
+                    e.title,
+                    e.fit === null ? "Unavailable" : e.fit ? "Yes" : "No",
+                    e.action,
+                    e.relax,
+                ])
+                    row.append(node("td", v));
+                el("rows").append(row);
+            });
+            layout();
+            if (list.length) select(0);
+        }
+        el("file").onchange = async () => {
+            const f = el("file").files[0];
+            if (!f) return;
+            const seq = ++generation;
+            show([], "Opening local file…");
+            try {
+                if (f.size > 32 * 1024 * 1024)
+                    throw Error("Choose a file up to 32 MiB.");
+                const text = await f.text();
+                if (seq !== generation) return;
+                show(parse(JSON.parse(text)), "Local file · " + f.name);
+            } catch (e) {
+                if (seq === generation) {
+                    show([], "File unavailable");
+                    el("error").textContent =
+                        e instanceof SyntaxError ? "Invalid JSON." : e.message;
+                }
+            }
+        };
+        function demo() {
+            generation++;
+            el("file").value = "";
+            show(parse(sample), "Synthetic example · PPP");
+        }
+        window.addEventListener("resize", layout);
+        el("demo").onclick = demo;
+        demo();
+    </script>
+</html>
