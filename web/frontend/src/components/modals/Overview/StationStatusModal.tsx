@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { omitFields } from "@utils/omitFields";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, ConfirmDeleteModal, Modal, ColorPickerModal } from "@componentsReact";
 import { delStationStatusService, patchStationStatusService, postStationStatusService} from "@services";
 import {useApi, useAuth, useFormReducer } from "@hooks";
@@ -60,14 +61,14 @@ const StationStatusModal = ({
                 payload: StationStatus,
             });
         }
-    }, [StationStatus]); // eslint-disable-line
+    }, [StationStatus, dispatch]);
 
 
     const postStatus = async () => {
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const res = await postStationStatusService<
                 ExtendedStationStatus | ErrorResponse
@@ -95,7 +96,7 @@ const StationStatusModal = ({
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const res = await patchStationStatusService<
                 ExtendedStationStatus | ErrorResponse
@@ -173,29 +174,32 @@ const StationStatusModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
-        showColorModal?.show && showModal(showColorModal.title);
-    }, [showColorModal]);
-
-    useEffect(() => {
-        if(modalType === "edit"){
-            changeColorIdToString(formState.color);
+        if (showColorModal?.show) {
+            showModal(showColorModal.title);
         }
-    },
-    [formState])
+    }, [showColorModal]);
 
     const [colorName, setColorName] = useState<string>("");
 
-    const changeColorIdToString = (pickedColor: number) => {
+    const changeColorIdToString = useCallback((pickedColor: number) => {
         const color = colores.find((color) => color.id === pickedColor);
         if(color){
             const finalColor = color.color.replace('-icon', '').replace('-',' ').replace(color.color.charAt(0),color.color.charAt(0).toUpperCase())
             setColorName(finalColor);
         }
-    }
+    }, [colores]);
+
+    useEffect(() => {
+        if (modalType === "edit") {
+            changeColorIdToString(formState.color);
+        }
+    }, [formState.color, modalType, changeColorIdToString]);
 
     return (
         <Modal

@@ -74,7 +74,7 @@ const StationSeriesFiltersModal = ({
                 payload: filters,
             });
         }
-    }, [filters]);
+    }, [filters, dispatch]);
 
     return (
         <Modal

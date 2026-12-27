@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useCallback, useState, useRef } from "react";
 import { useApi, useAuth } from "@hooks";
 import L, { LatLngExpression } from "leaflet";
 import {
@@ -91,6 +91,8 @@ const LoadKmzFromBase64 = ({
 
     //--------------------------------------------------UseEffect--------------------------------------------------
     useEffect(() => {
+        let active = true;
+        let route: L.Layer | undefined;
         const loadKmzOrKmlFile = async () => {
             try {
                 const binaryString = atob(base64Data);
@@ -146,13 +148,13 @@ const LoadKmzFromBase64 = ({
                         },
                     });
 
-                    if (geoJsonLayer.getBounds().isValid()) {
+                    if (active && geoJsonLayer.getBounds().isValid()) {
                         map.fitBounds(geoJsonLayer.getBounds());
                         // map.zoomOut(1);
                         geoJsonLayer.setStyle({
                             color: color,
                         });
-                        geoJsonLayer.addTo(map);
+                        route = geoJsonLayer.addTo(map);
                     }
                 };
 
@@ -167,7 +169,7 @@ const LoadKmzFromBase64 = ({
                     } else {
                         console.error("No KML file found in KMZ.");
                     }
-                } catch (kmzError) {
+                } catch {
                     try {
                         // Intenta como KML suelto
                         const kmlString = new TextDecoder().decode(arrayBuffer);
@@ -182,7 +184,11 @@ const LoadKmzFromBase64 = ({
         };
 
         loadKmzOrKmlFile();
-    }, [base64Data, map]);
+        return () => {
+            active = false;
+            route?.remove();
+        };
+    }, [base64Data, color, map]);
 
     return null;
 };
@@ -215,9 +221,9 @@ const MapStation = ({
         setIsMapReady: (ready: boolean) => void;
     }) => {
         const map = useMap();
-        const tilesLoading = new Set<string>(); // Usamos un Set para rastrear los tiles en carga.
 
         useEffect(() => {
+            const tilesLoading = new Set<string>();
             const handleTileLoadStart = (e: any) => {
                 tilesLoading.add(e.tile.src); // Agregar la URL del tile en carga.
                 setIsMapReady(false); // Mapa no está listo mientras haya tiles en carga.
@@ -270,8 +276,7 @@ const MapStation = ({
                 setZoom6Captured(true);
                 // Mayor tiempo de espera para la captura
                 captureImage(5000, (dataUrl) => {
-                    setStationLocationScreen &&
-                        setStationLocationScreen(dataUrl);
+                    setStationLocationScreen?.(dataUrl);
                 });
             }
 
@@ -279,12 +284,18 @@ const MapStation = ({
                 setZoom16Captured(true);
                 // Mayor tiempo de espera para la captura
                 captureImage(6000, (dataUrl) => {
-                    setStationLocationDetailScreen &&
-                        setStationLocationDetailScreen(dataUrl);
+                    setStationLocationDetailScreen?.(dataUrl);
                 });
             }
         }
-    }, [isMapReady, loadPdf]);
+    }, [
+        isMapReady,
+        loadPdf,
+        zoom6Captured,
+        zoom16Captured,
+        setStationLocationScreen,
+        setStationLocationDetailScreen,
+    ]);
 
     //--------------------------------------------------Funciones--------------------------------------------------
 
@@ -322,7 +333,7 @@ const MapStation = ({
         }, timeout);
     };
 
-    const getStationStatuses = async () => {
+    const getStationStatuses = useCallback(async () => {
         try {
             const res =
                 await getStationStatusService<StationStatusServiceData>(api);
@@ -338,9 +349,9 @@ const MapStation = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getStationTypes = async () => {
+    const getStationTypes = useCallback(async () => {
         try {
             const res =
                 await getStationTypesService<StationTypeServiceData>(api);
@@ -356,7 +367,7 @@ const MapStation = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     //--------------------------------------------------UseState--------------------------------------------------
 
@@ -427,7 +438,7 @@ const MapStation = ({
 
             return () => clearTimeout(initialTimeout);
         }
-    }, [loadPdf, station]);
+    }, [loadPdf, station, setLoadPdf, setLoadedMap]);
 
     useEffect(() => {
         const pos: LatLngExpression = station
@@ -447,7 +458,7 @@ const MapStation = ({
     useEffect(() => {
         getStationStatuses();
         getStationTypes();
-    }, []);
+    }, [getStationStatuses, getStationTypes]);
 
     return (
         <div className="z-10 pt-6 w-6/12 flex justify-center">

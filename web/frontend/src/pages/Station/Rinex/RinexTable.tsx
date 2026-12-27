@@ -1,3 +1,4 @@
+import { omitFields } from "@utils/omitFields";
 import { type JSX, useState } from "react";
 import { Spinner } from "@componentsReact";
 
@@ -376,11 +377,9 @@ const RinexTable = ({
 
                                 return rinexItem.rinex.map(
                                     (rinex, rinexSubIndex) => {
-                                        const {
-                                            api_id, //eslint-disable-line
-                                            filtered, //eslint-disable-line
-                                            ...rinexWithoutApiId
-                                        } = rinex;
+                                        const rinexWithoutApiId = omitFields(
+                                            rinex, "api_id", "filtered",
+                                        );
 
                                         const isSameGroup =
                                             stationIndex === 0 &&
@@ -673,13 +672,14 @@ const RinexTable = ({
                                                 {Object.entries(
                                                     rinexWithoutApiId,
                                                 ).map(([key, value], index) => {
-                                                    (key as string).includes(
+                                                    if ((key as string).includes(
                                                         "f_year",
-                                                    ) &&
-                                                        (value =
+                                                    )) {
+                                                        value =
                                                             Number(
                                                                 value,
-                                                            ).toFixed(3));
+                                                            ).toFixed(3);
+                                                    }
 
                                                     const keysNotToDisplay = [
                                                         "related_station_info",

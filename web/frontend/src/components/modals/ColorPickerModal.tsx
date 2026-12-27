@@ -43,7 +43,7 @@ const ColorPickerModal = ({dispatch, closeModal, colores, changeColorIdToString,
             const colorSeted = {id: formstate.color, color: formstate.color_name }
             setOldColor(colorSeted);
         }
-    }, [type]);
+    }, [type, formstate, oldColor]);
 
     
 

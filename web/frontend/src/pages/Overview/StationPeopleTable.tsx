@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import {
     StationPeopleModal,
@@ -52,7 +52,9 @@ const PeopleTable = () => {
             if (bParams.limit) {
                 setPages(Math.ceil(res.total_count / bParams.limit));
             }
-            res.data && res.data.length === 0 && handlePage(1);
+            if (res.data && res.data.length === 0) {
+                handlePage(1);
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -113,10 +115,15 @@ const PeopleTable = () => {
         getPeople();
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handlePage.
+    const loadInitialPage = useEffectEvent(() => {
         getPeople();
         getAllPeople();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = [
         "Username",
@@ -147,7 +154,9 @@ const PeopleTable = () => {
     }, [peoples]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

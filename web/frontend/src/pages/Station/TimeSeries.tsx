@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
     CardContainer,
@@ -80,7 +80,7 @@ const TimeSeries = () => {
         remove_polynomial: false,
     });
 
-    const getStacksNames = async () => {
+    const getStacksNames = useCallback(async () => {
         try {
             const res = await getStackNamesService<{
                 stack_names: string[];
@@ -92,7 +92,7 @@ const TimeSeries = () => {
             console.error(e);
             setMsg({ status: 500, msg: "Error fetching stack names" });
         }
-    };
+    }, [api, station.api_id]);
 
     const getJsonFile = async () => {
         getJsonTimeSeries();
@@ -256,16 +256,18 @@ const TimeSeries = () => {
 
     useEffect(() => {
         getStacksNames();
-    }, []);
+    }, [getStacksNames]);
 
+    // Editing filters should only fetch a plot when the user submits them.
+    const loadSelectedSeries = useEffectEvent(getTimeSeries);
     useEffect(() => {
         if (
             (params.stack && solutionSelected !== "PPP") ||
             (!params.stack && solutionSelected === "PPP")
         ) {
-            getTimeSeries();
+            loadSelectedSeries();
         }
-    }, [params.stack]);
+    }, [params.stack, solutionSelected, station.api_id]);
 
     useEffect(() => {
         if (modals?.show) {

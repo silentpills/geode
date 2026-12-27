@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Alert, Modal } from "@componentsReact";
 
 import { EyeIcon, EyeSlashIcon } from "@heroicons/react/24/outline";
@@ -90,7 +90,7 @@ const EditUsersModal = ({
                 payload: extendedUser,
             });
         }
-    }, [User]); // eslint-disable-line
+    }, [User, dispatch]);
 
     const handleChange = (e: HTMLInputElement | HTMLSelectElement) => {
         const { name, value } = e;
@@ -104,16 +104,16 @@ const EditUsersModal = ({
         });
     };
 
-    const getRoles = async () => {
+    const getRoles = useCallback(async () => {
         try {
             const res = await getRolesService<RolesServiceData>(api);
             setRoles(res.data);
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getPhoto = async () => {
+    const getPhoto = useCallback(async () => {
         try {
             const res = await getUserPhotoService<any>(api, Number(User?.id));
             //const url = URL.createObjectURL(res);
@@ -122,7 +122,7 @@ const EditUsersModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, User?.id]);
 
     const postUser = async () => {
         try {
@@ -229,10 +229,13 @@ const EditUsersModal = ({
 
     useEffect(() => {
         getRoles();
-        if (modalType === "edit") {
+    }, [getRoles]);
+
+    useEffect(() => {
+        if (modalType === "edit" && User?.id !== undefined) {
             getPhoto();
         }
-    }, []); // eslint-disable-line
+    }, [modalType, User?.id, getPhoto]);
 
     return (
         <Modal

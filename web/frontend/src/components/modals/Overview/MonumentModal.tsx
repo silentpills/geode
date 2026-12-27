@@ -1,3 +1,4 @@
+import { omitFields } from "@utils/omitFields";
 import { useEffect, useState } from "react";
 import { Alert, ConfirmDeleteModal, Modal } from "@componentsReact";
 import {
@@ -64,13 +65,13 @@ const MonumentModal = ({
                 payload: Monument,
             });
         }
-    }, [Monument]); // eslint-disable-line
+    }, [Monument, dispatch]);
 
     const postMonument = async () => {
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const formData = new FormData();
 
@@ -106,7 +107,7 @@ const MonumentModal = ({
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const formData = new FormData();
 
@@ -196,7 +197,9 @@ const MonumentModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

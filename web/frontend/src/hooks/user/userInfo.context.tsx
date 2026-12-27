@@ -1,10 +1,5 @@
-import React, { createContext, useReducer, useContext } from "react";
-import {
-    UserState,
-    Dispatch,
-    initialState,
-    useUserInfo,
-} from "./useUserInfo.reducer";
+import { createContext, useContext } from "react";
+import type { UserState, Dispatch } from "./useUserInfo.reducer";
 
 export const UserContext = createContext<
     { state: UserState; dispatch: Dispatch } | undefined
@@ -19,15 +14,3 @@ export const useUser = () => {
 };
 
 UserContext.displayName = "UserContext";
-
-type UserContextType = {
-    children: React.ReactNode;
-};
-
-export const UserContextProvider = ({ children }: UserContextType) => {
-    const [state, dispatch] = useReducer(useUserInfo, initialState);
-    const value = { state, dispatch };
-    return (
-        <UserContext.Provider value={value}>{children}</UserContext.Provider>
-    );
-};

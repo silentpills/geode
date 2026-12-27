@@ -1,7 +1,5 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
-
 import { useOutletContext } from "react-router-dom";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Rnd } from "react-rnd";
 
 import {
@@ -213,19 +211,14 @@ const Rinex = () => {
     const formattedTitles = (rinexs: RinexObject[]) => {
         const titles = rinexs?.[0]?.rinex[0]?.rinex[0] || {};
 
-        const {
-            has_station_info,
-            has_multiple_station_info_gap,
-            metadata_mismatch,
-            gap_type,
-            network_code,
-            station_code,
-            api_id,
-            filtered,
-            ...rest
-        } = titles;
+        const hiddenColumns = [
+            "has_station_info", "has_multiple_station_info_gap", "metadata_mismatch",
+            "gap_type", "network_code", "station_code", "api_id", "filtered",
+        ];
 
-        const formattedTitles = Object.keys(rest).map((title) => {
+        const formattedTitles = Object.keys(titles).filter(
+            (key) => !hiddenColumns.includes(key),
+        ).map((title) => {
             if (title.includes("observation")) {
                 title = title.split("observation_").pop() || title;
             }
@@ -260,7 +253,7 @@ const Rinex = () => {
     const [pages, setPages] = useState<number>(0);
     const PAGES_TO_SHOW = 2;
 
-    const getRinex = async () => {
+    const getRinex = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getRinexWithStatusService<RinexObject[]>(
@@ -279,9 +272,9 @@ const Rinex = () => {
             // !rinexFilter && setLoading(false);
             setLoading(false);
         }
-    };
+    }, [api, station.api_id]);
 
-    const getCompletionPlot = async () => {
+    const getCompletionPlot = useCallback(async () => {
         try {
             const res =
                 await getCompletionPlotService<CompletionPlotServiceData>(
@@ -292,7 +285,7 @@ const Rinex = () => {
         } catch (e) {
             console.error(e);
         }
-    };
+    }, [api, station.api_id]);
 
     const getRinexFiltered = async (
         filtersObj: Record<keyof typeof RINEX_FILTERS_STATE, any>,
@@ -490,7 +483,7 @@ const Rinex = () => {
         setRinexStationInfoRelated(undefined);
     };
 
-    const handleRinexData = () => {
+    const handleRinexData = useEffectEvent(() => {
         let dataToPaginate: RinexObject[];
 
         if (rinexCheckbox && rinexFilterData) {
@@ -528,23 +521,23 @@ const Rinex = () => {
                 calculateTotalLength(dataToPaginate) / REGISTERS_PER_PAGE,
             ),
         );
-    };
+    });
 
     useEffect(() => {
         if (station) {
             getRinex();
         }
-    }, [station]); // eslint-disable-line
+    }, [station, getRinex]);
 
     useEffect(() => {
         getCompletionPlot();
-    }, []);
+    }, [getCompletionPlot]);
 
     useEffect(() => {
         if (rinex && !shouldFetchRinex) {
             handleRinexData();
         }
-    }, [rinex, rinexCheckbox, rinexFilterData, activePage, shouldFetchRinex]); // eslint-disable-line
+    }, [rinex, rinexCheckbox, rinexFilterData, activePage, shouldFetchRinex]);
 
     useEffect(() => {
         const fetchRinex = async () => {
@@ -555,7 +548,7 @@ const Rinex = () => {
         };
 
         fetchRinex();
-    }, [shouldFetchRinex]); // eslint-disable-line
+    }, [shouldFetchRinex, getRinex]);
 
     useEffect(() => {
         setActivePage(1);
@@ -563,7 +556,9 @@ const Rinex = () => {
     }, [rinexCheckbox, rinexFilter]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     const rndOptions = {
@@ -645,47 +640,31 @@ const Rinex = () => {
         rinexGroup ?? singleRinex ?? [],
     );
 
-    // FAL: 16-04-2025 Sidebar observer to not use show state
-
-    const [sidebarWidth, setSidebarWidth] = useState<number>();
-
-    const onResize = useCallback<ResizeObserverCallback>((entries) => {
-        const [entry] = entries;
-        if (entry) {
-            setSidebarWidth(entry.contentRect.width);
+    const refreshRinex = () => {
+        if (rinexFilter) {
+            getRinexFiltered(filters);
+        } else {
+            getRinex();
         }
+        getReStation();
+    };
+
+    const [wideSidebar, setWideSidebar] = useState(false);
+    useEffect(() => {
+        const sidebar = document.querySelector(".sidebar");
+        if (!sidebar) return;
+        const measureSidebar = () => {
+            setWideSidebar(sidebar.classList.contains("w-72"));
+        };
+        measureSidebar();
+        const observer = new ResizeObserver(measureSidebar);
+        observer.observe(sidebar);
+        return () => observer.disconnect();
     }, []);
 
-    // Set up resize observer for the sidebar
-    useEffect(() => {
-        const resizeObserver = new ResizeObserver(onResize);
-        const sidebar = document.querySelector(".sidebar") as HTMLElement;
-
-        if (sidebar) {
-            resizeObserver.observe(sidebar);
-        }
-
-        return () => {
-            if (sidebar) {
-                resizeObserver.unobserve(sidebar);
-            }
-            resizeObserver.disconnect();
-        };
-    }, [onResize]);
-
-    const containerWidth = useMemo(() => {
-        const defaultW = "w-[calc(100vw-10rem)]";
-        const maxW = "w-[calc(100vw-20rem)]";
-        const sidebarElement = document.querySelector(".sidebar");
-        if (!sidebarElement) return defaultW;
-
-        if (sidebarElement.classList.contains("w-32")) {
-            return defaultW;
-        } else if (sidebarElement.classList.contains("w-72")) {
-            return maxW;
-        }
-        return defaultW;
-    }, [sidebarWidth]);
+    const containerWidth = wideSidebar
+        ? "w-[calc(100vw-20rem)]"
+        : "w-[calc(100vw-10rem)]";
 
     return (
         <div className="flex flex-col items-center justify-center">
@@ -836,10 +815,7 @@ const Rinex = () => {
                 <RinexAddModal
                     stationApiId={station.api_id ?? 0}
                     setModalState={setModals}
-                    handleCloseModal={() => {
-                        rinexFilter ? getRinexFiltered(filters) : getRinex();
-                        getReStation();
-                    }}
+                    handleCloseModal={refreshRinex}
                 />
             )}
 
@@ -849,17 +825,11 @@ const Rinex = () => {
                     rinex={singleRinex}
                     closeModal={() => {
                         setModals({ show: false, title: "", type: "none" });
-                        rinexFilter ? getRinexFiltered(filters) : getRinex();
-                        getReStation();
+                        refreshRinex();
                         // setActivePage(1);
                         // getRinex();
                     }}
-                    handleCloseModal={() => {
-                        rinexFilter ? getRinexFiltered(filters) : getRinex();
-                        getReStation();
-
-                        // setActivePage(1);
-                    }}
+                    handleCloseModal={refreshRinex}
                     setModalState={setModals}
                 />
             )}
@@ -873,8 +843,7 @@ const Rinex = () => {
                     refetch={() => {
                         setRinexStationInfoRelated(undefined);
                         // setActivePage(1);
-                        rinexFilter ? getRinexFiltered(filters) : getRinex();
-                        getReStation();
+                        refreshRinex();
                     }}
                 />
             )}
@@ -885,8 +854,7 @@ const Rinex = () => {
                     modalType={modals.type}
                     reFetch={() => {
                         // setActivePage(1);
-                        rinexFilter ? getRinexFiltered(filters) : getRinex();
-                        getReStation();
+                        refreshRinex();
                         setSingleRinex(undefined);
                         setRinexGroup(undefined);
                     }}

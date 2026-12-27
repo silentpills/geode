@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Scroller, Spinner } from "@componentsReact";
 import { useAuth, useApi, useLocalStorage } from "@hooks";
 import { getStationStatusService, getStationTypesService } from "@services";
@@ -92,7 +92,7 @@ const MainScroller = ({
         );
     };
 
-    const getTypes = async () => {
+    const getTypes = useCallback(async () => {
         try {
             setLoading(true);
             const status =
@@ -108,7 +108,7 @@ const MainScroller = ({
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
     const hasFilters = () => {
         return (
@@ -151,18 +151,13 @@ const MainScroller = ({
                 statusOption: f.stationStatus ?? [],
             }));
         }
-    }, [mapFilters]);
-
-    const getTypesCallback = useMemo(() => {
-        if (!mapState) {
-            return () => getTypes();
-        }
-        return () => {};
-    }, [mapState]);
+    }, [mapFilters, setFilterState, setFilters, setTopoMapState]);
 
     useEffect(() => {
-        getTypesCallback();
-    }, [getTypesCallback]);
+        if (!mapState) {
+            getTypes();
+        }
+    }, [mapState, getTypes]);
 
     //------------------------------------------------Return----------------------------------------------
 
@@ -388,8 +383,8 @@ const MainScroller = ({
                                                                                     filters.stationType.toString(),
                                                                                 );
 
-                                                                                target.checked
-                                                                                    ? (handleLocalStorage(
+                                                                                if (target.checked) {
+                                                                                    handleLocalStorage(
                                                                                           "stationType",
                                                                                           JSON.stringify(
                                                                                               [
@@ -398,8 +393,8 @@ const MainScroller = ({
                                                                                                   typeOption.name,
                                                                                               ],
                                                                                           ),
-                                                                                      ),
-                                                                                      setFilterState(
+                                                                                      );
+                                                                                    setFilterState(
                                                                                           (
                                                                                               prev,
                                                                                           ) => ({
@@ -411,8 +406,9 @@ const MainScroller = ({
                                                                                                       typeOption.name,
                                                                                                   ],
                                                                                           }),
-                                                                                      ))
-                                                                                    : (handleLocalStorage(
+                                                                                      );
+                                                                                } else {
+                                                                                    handleLocalStorage(
                                                                                           "stationType",
                                                                                           JSON.stringify(
                                                                                               filterState.typeOption?.filter(
@@ -423,8 +419,8 @@ const MainScroller = ({
                                                                                                       typeOption.name,
                                                                                               ),
                                                                                           ),
-                                                                                      ),
-                                                                                      setFilterState(
+                                                                                      );
+                                                                                    setFilterState(
                                                                                           (
                                                                                               prev,
                                                                                           ) => ({
@@ -438,7 +434,8 @@ const MainScroller = ({
                                                                                                           typeOption.name,
                                                                                                   ),
                                                                                           }),
-                                                                                      ));
+                                                                                      );
+                                                                                }
                                                                             }}
                                                                         />
                                                                     </label>
@@ -501,8 +498,8 @@ const MainScroller = ({
                                                                                     filterState?.statusOption?.toString(),
                                                                                 );
 
-                                                                                target.checked
-                                                                                    ? (handleLocalStorage(
+                                                                                if (target.checked) {
+                                                                                    handleLocalStorage(
                                                                                           "stationStatus",
                                                                                           JSON.stringify(
                                                                                               [
@@ -511,8 +508,8 @@ const MainScroller = ({
                                                                                                   statusOption.name,
                                                                                               ],
                                                                                           ),
-                                                                                      ),
-                                                                                      setFilterState(
+                                                                                      );
+                                                                                    setFilterState(
                                                                                           (
                                                                                               prev,
                                                                                           ) => ({
@@ -524,8 +521,9 @@ const MainScroller = ({
                                                                                                       statusOption.name,
                                                                                                   ],
                                                                                           }),
-                                                                                      ))
-                                                                                    : (handleLocalStorage(
+                                                                                      );
+                                                                                } else {
+                                                                                    handleLocalStorage(
                                                                                           "stationStatus",
                                                                                           JSON.stringify(
                                                                                               filterState.statusOption?.filter(
@@ -536,8 +534,8 @@ const MainScroller = ({
                                                                                                       statusOption.name,
                                                                                               ),
                                                                                           ),
-                                                                                      ),
-                                                                                      setFilterState(
+                                                                                      );
+                                                                                    setFilterState(
                                                                                           (
                                                                                               prev,
                                                                                           ) => ({
@@ -551,7 +549,8 @@ const MainScroller = ({
                                                                                                           statusOption.name,
                                                                                                   ),
                                                                                           }),
-                                                                                      ));
+                                                                                      );
+                                                                                }
                                                                             }}
                                                                         />
                                                                     </label>

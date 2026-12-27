@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 import { Alert, MenuButton, MenuCheckbox, Modal } from "@componentsReact";
 
 import { Rnd } from "react-rnd";
@@ -116,7 +116,9 @@ const AddRoleModal = ({
         activeRole: true,
     };
 
-    const getEndpointClusters = async () => {
+    const { dispatch, formState } = useFormReducer(roleMockup);
+
+    const getEndpointClusters = useCallback(async () => {
         try {
             const res = await getEndpointClustersService<ClusterServiceData>(
                 api,
@@ -148,7 +150,7 @@ const AddRoleModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, dispatch, formState.permissionSelected]);
 
     const postRole = async () => {
         try {
@@ -217,15 +219,11 @@ const AddRoleModal = ({
         }
     };
 
-    const fetch = () => {
-        reFetch();
-    };
+    const refreshOnOpen = useEffectEvent(reFetch);
 
     useEffect(() => {
-        fetch();
-    }, []); //eslint-disable-line
-
-    const { dispatch, formState } = useFormReducer(roleMockup);
+        refreshOnOpen();
+    }, []);
 
     useEffect(() => {
         if (modalType === "edit" && Role) {
@@ -271,13 +269,13 @@ const AddRoleModal = ({
                 }
             });
         }
-    }, [Role, modalType]); //eslint-disable-line
+    }, [Role, modalType, dispatch]);
 
     useEffect(() => {
         if (formState.permissionSelected) {
             getEndpointClusters();
         }
-    }, [formState.permissionSelected]); //eslint-disable-line
+    }, [formState.permissionSelected, getEndpointClusters]);
 
     const handleChange = (e: HTMLInputElement | HTMLSelectElement) => {
         const { name, value } = e;
@@ -333,7 +331,7 @@ const AddRoleModal = ({
     }, [endpoints]);
 
     const handleCloseModal = () => {
-        fetch();
+        reFetch();
         setRole(undefined);
         if (modalType !== "edit") {
             dispatch({
@@ -374,7 +372,9 @@ const AddRoleModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
     CardContainer,
@@ -43,7 +43,7 @@ const Events = () => {
             station_code: station.station_code,
             network_code: station.network_code,
         };
-    }, []);
+    }, [station.network_code, station.station_code]);
 
     const [loading, setLoading] = useState<boolean>(false);
 
@@ -66,11 +66,11 @@ const Events = () => {
     const [filters, setFilters] =
         useState<Record<keyof typeof EVENTS_FILTERS_STATE, any>>(filter);
 
-    const getEvents = async () => {
+    const getEvents = useCallback(async () => {
         setLoading(true);
         try {
             const res = await getStationEventsService<StationEventsData>(api, {
-                ...filters,
+                ...filter,
                 offset: 0,
                 limit: REGISTERS_PER_PAGE,
             });
@@ -81,7 +81,7 @@ const Events = () => {
             console.error(e);
         }
         setLoading(false);
-    };
+    }, [api, filter]);
 
     const paginateEvents = async (newParams: GetParams) => {
         try {
@@ -150,8 +150,11 @@ const Events = () => {
     };
 
     useEffect(() => {
+        setFilters(filter);
+        setActivePage(1);
+        setEventsFilter(false);
         getEvents();
-    }, []);
+    }, [filter, getEvents]);
 
     useEffect(() => {
         if (modals?.show) {

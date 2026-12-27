@@ -1,9 +1,22 @@
+import { useMemo } from "react";
 import axios, { AxiosError, AxiosInstance } from "axios";
 import { useUser } from "@hooks";
 
 export default function useApi(
     token: string | null,
     logout: (href: boolean) => void,
+): AxiosInstance {
+    const { dispatch: userDispatch } = useUser();
+    return useMemo(
+        () => createApi(token, logout, userDispatch),
+        [token, logout, userDispatch],
+    );
+}
+
+function createApi(
+    token: string | null,
+    logout: (href: boolean) => void,
+    userDispatch: ReturnType<typeof useUser>["dispatch"],
 ): AxiosInstance {
     const axiosInstance = axios.create({
         baseURL: import.meta.env.VITE_API_URL,
@@ -12,8 +25,6 @@ export default function useApi(
             Authorization: `Bearer ${token ?? ""}`,
         },
     });
-
-    const { dispatch: userDispatch } = useUser();
 
     axiosInstance.interceptors.response.use(
         (response) => {

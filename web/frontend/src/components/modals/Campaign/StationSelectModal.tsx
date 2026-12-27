@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router-dom";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     Menu,
     MenuButton,
@@ -62,7 +62,7 @@ const StationSelectModal = ({ campaign, setCampaign ,setStateModal }: Props) => 
         name: "",
     });
 
-    const getStation = async () => {
+    const getStation = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationsService<StationServiceData>(api, {
@@ -75,9 +75,9 @@ const StationSelectModal = ({ campaign, setCampaign ,setStateModal }: Props) => 
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
-    const getVisits = async () => {
+    const getVisits = useCallback(async () => {
         try {
             const res = await getStationVisitsService<StationVisitsServiceData>(
                 api,
@@ -94,13 +94,13 @@ const StationSelectModal = ({ campaign, setCampaign ,setStateModal }: Props) => 
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api, station?.api_id]);
 
     useEffect(() => {
         if (station) {
             getVisits();
         }
-    }, [station]);
+    }, [station, getVisits]);
 
     useEffect(() => {
         setStation(undefined);
@@ -112,11 +112,11 @@ const StationSelectModal = ({ campaign, setCampaign ,setStateModal }: Props) => 
                 inputValue: "",
             },
         });
-    }, [tab]);
+    }, [tab, dispatch]);
 
     useEffect(() => {
         getStation();
-    }, []);
+    }, [getStation]);
 
     const inputRef = useRef<HTMLInputElement>(null);
 

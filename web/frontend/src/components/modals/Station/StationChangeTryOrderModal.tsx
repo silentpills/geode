@@ -77,7 +77,17 @@ const StationChangeTryOrderModal = ({sourcesStations, sourcesServers, handleClos
     }
 
     return (  
-        <Modal  close = {false} size="lg" handleCloseModal={() =>{handleCloseModal(); setTo(undefined); setFrom(undefined); successText && refetch();}} modalId="Change Try Order">
+        <Modal
+            close={false}
+            size="lg"
+            handleCloseModal={() => {
+                handleCloseModal();
+                setTo(undefined);
+                setFrom(undefined);
+                if (successText) refetch();
+            }}
+            modalId="Change Try Order"
+        >
             <div
                 className={
                     successText

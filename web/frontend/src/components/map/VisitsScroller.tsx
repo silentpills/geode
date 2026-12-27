@@ -70,7 +70,7 @@ const VisitsScroller = ({
                 setChangeKml(newChangeKml);
             }
         }
-    }, [showScroller]);
+    }, [changeKml.length, visits, setChangeKml, showScroller]);
 
     //--------------------------------------------------------Return--------------------------------------------------------
     return (

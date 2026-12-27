@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { LatLngExpression } from "leaflet";
 import { ChevronLeftIcon } from "@heroicons/react/24/outline";
@@ -182,7 +182,7 @@ const MainPage = () => {
 
     //---------------------------------------------------------Funciones-------------------------------------------------------------
 
-    const getStations = async () => {
+    const getStations = useCallback(async () => {
         setSpinner(true);
 
         // Cancel the previous request if it exists
@@ -227,9 +227,9 @@ const MainPage = () => {
         } finally {
             setSpinner(false);
         }
-    };
+    }, [api, locationState, params]);
 
-    const getInitialStations = async () => {
+    const getInitialStations = useEffectEvent(async () => {
         try {
             setLoading(true);
             const result = await getStationsService<StationServiceData>(
@@ -244,9 +244,9 @@ const MainPage = () => {
         } finally {
             setLoading(false);
         }
-    };
+    });
 
-    const getAffectedStations = async () => {
+    const getAffectedStations = useCallback(async () => {
         setEarthquakeSpinner(true);
 
         if (abortAffectedStationsRef.current) {
@@ -283,13 +283,14 @@ const MainPage = () => {
                 setEarthquakeSpinner(false);
             }
         }
-    };
+    }, [api, earthQuakeAffectedParams]);
 
-    const getEarthquakes = async () => {
+    // Snapshot the form when a search is submitted, not on each edit.
+    const getEarthquakes = useEffectEvent(async (query: EarthQuakeParams) => {
         setEarthquakeSpinner(true);
 
         try {
-            const res = await getEarthquakesService<any>(api, earthQuakeParams);
+            const res = await getEarthquakesService<any>(api, query);
 
             const filteredEarthquakes =
                 (Array.isArray(formstate?.polygon_coordinates) &&
@@ -307,9 +308,11 @@ const MainPage = () => {
         } catch (err) {
             console.error(err);
         } finally {
-            !chosenEarthquake ? setEarthquakeSpinner(false) : null;
+            if (!chosenEarthquake) {
+                setEarthquakeSpinner(false);
+            }
         }
-    };
+    });
 
     const isEmpty = (s: string | undefined) => {
         return s === "" || s === null || s === undefined;
@@ -509,14 +512,14 @@ const MainPage = () => {
         if (chosenEarthquake === undefined && mapState === false) {
             localStorage.removeItem("earthquakeChosen");
         }
+    }, [chosenEarthquake, mapState, setEarthquakeChosenStorage]);
+
+    useEffect(() => {
         if (earthQuakeAffectedParams === undefined) {
             setEarthQuakeAffectedStations(undefined);
         }
-    }, [chosenEarthquake]);
-
-    useEffect(() => {
         getAffectedStations();
-    }, [earthQuakeAffectedParams]);
+    }, [earthQuakeAffectedParams, getAffectedStations]);
 
     useEffect(() => {
         const storedMapState = localStorage.getItem("mapState");
@@ -536,11 +539,7 @@ const MainPage = () => {
                 handleEarthQuakeParams(JSON.parse(storagedFormState));
             }
         }
-        if (!initialStations) {
-            // FIXME: Corresponder las initialstations al rango de la vista
-            //que el usuario tenga determinada ??¿¿, seguro tenga que hacer un nuevo getStations
-            getInitialStations();
-        }
+        getInitialStations();
         if (storagedFormState) {
             setFormState(JSON.parse(storagedFormState));
         }
@@ -548,9 +547,9 @@ const MainPage = () => {
 
     useEffect(() => {
         if (mapState && earthQuakeParams !== undefined) {
-            getEarthquakes();
+            getEarthquakes(earthQuakeParams);
         }
-    }, [earthQuakeParams]);
+    }, [earthQuakeParams, mapState]);
 
     useEffect(() => {
         if (earthquakes) {
@@ -570,14 +569,11 @@ const MainPage = () => {
         ) {
             abortControllerRef.current?.abort();
             setStations(initialStations);
-            setInitialCenter(
-                initialCenter
-                    ? [
-                          (initialCenter as [number, number])[0],
-                          (initialCenter as [number, number])[1],
-                      ]
-                    : undefined,
-            );
+            setInitialCenter((center) => {
+                if (!center) return undefined;
+                const coordinates = center as [number, number];
+                return [coordinates[0], coordinates[1]] as [number, number];
+            });
         }
         if (
             initialStations &&
@@ -587,7 +583,7 @@ const MainPage = () => {
         ) {
             getStations();
         }
-    }, [params]);
+    }, [params, initialStations, getStations]);
 
     useEffect(() => {
         if (stationsUpdated) {
@@ -601,7 +597,7 @@ const MainPage = () => {
 
             setStationsUpdated(false); // Resetear el estado
         }
-    }, [stationsUpdated]);
+    }, [stationsUpdated, params, initialStations]);
 
     useEffect(() => {
         const stateCoordinates =
@@ -615,33 +611,36 @@ const MainPage = () => {
     }, [locationState]);
 
     useEffect(() => {
-        earthquakeModal?.show && showModal(earthquakeModal.title);
+        if (earthquakeModal?.show) {
+            showModal(earthquakeModal.title);
+        }
     }, [earthquakeModal]);
 
-    useEffect(() => {
-        const earthquake: EarthquakeData | undefined = earthquakes
-            ? earthquakes[0]
-            : undefined;
-
-        if (
-            earthquake &&
-            earthquakes?.length === 1 &&
-            chosenEarthquake === undefined
-        ) {
-            setPosToFly([earthquake.lat, earthquake.lon]);
+    // Center a new single result once, without undoing a later pan or deselection.
+    const focusSingleResult = useEffectEvent((result: EarthquakeData) => {
+        if (mapState && !chosenEarthquake) {
+            setPosToFly([result.lat, result.lon]);
         }
+    });
+
+    useEffect(() => {
+        if (earthquakes?.length === 1) focusSingleResult(earthquakes[0]);
     }, [earthquakes]);
+
+    // Panning updates markers without starting another map transition.
+    const hasVisibleMarkers = useEffectEvent(() =>
+        Boolean(markersByBounds?.length),
+    );
 
     useEffect(() => {
         setMapStateStorage(mapState.toString());
-        if (!mapState && markersByBounds && markersByBounds.length > 0) {
+        if (!mapState && hasVisibleMarkers()) {
             setLoading2(true);
-
-            setTimeout(() => {
-                setLoading2(false);
-            }, 2900);
+            const timeout = setTimeout(() => setLoading2(false), 2900);
+            return () => clearTimeout(timeout);
         }
-    }, [mapState]);
+        setLoading2(false);
+    }, [mapState, setMapStateStorage]);
 
     //---------------------------------------------------------UseEscape-------------------------------------------------------------
 

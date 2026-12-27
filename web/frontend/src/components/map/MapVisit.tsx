@@ -105,7 +105,7 @@ const LoadKmzFromBase64 = ({ base64Data }: { base64Data: string }) => {
                     } else {
                         console.error("No KML file found in KMZ.");
                     }
-                } catch (kmzError) {
+                } catch {
                     try {
                         // Intenta como KML suelto
                         const kmlString = new TextDecoder().decode(arrayBuffer);
@@ -136,10 +136,7 @@ const MapVisit = ({ base64Data, station, statuses, types }: MapProps) => {
         const pos: LatLngExpression = station
             ? [station.lat, station.lon]
             : [0, 0];
-        setMapProps({
-            ...mapProps,
-            center: pos,
-        });
+        setMapProps((prev) => ({ ...prev, center: pos }));
     }, [station]);
 
     return (

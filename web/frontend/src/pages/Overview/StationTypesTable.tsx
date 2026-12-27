@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
     StationTypesModal,
     Pagination,
@@ -54,7 +54,9 @@ const StationTypesTable = () => {
             if (bParams.limit) {
                 setPages(Math.ceil(res.total_count / bParams.limit));
             }
-            res.data && res.data.length === 0 && handlePage(1);
+            if (res.data && res.data.length === 0) {
+                handlePage(1);
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -103,9 +105,14 @@ const StationTypesTable = () => {
         getStationTypes();
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handlePage.
+    const loadInitialPage = useEffectEvent(() => {
         getStationTypes();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = ["Name", "Image"];
 
@@ -122,7 +129,9 @@ const StationTypesTable = () => {
     }, [stationTypes]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

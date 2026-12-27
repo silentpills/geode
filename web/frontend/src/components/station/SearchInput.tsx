@@ -53,24 +53,18 @@ const SearchInput = ({ stations, params, setParams }: SearchInputProps) => {
 
     const [dropdownClassnames, setDropdownClassnames] = useState("hidden");
 
-    const getCountries = async () => {
-        const result = await getCountriesService<CountriesServiceData>(api);
-        if (result) {
-            setCountries(result.data);
-        }
-    };
-
-    const getNetworks = async () => {
-        const result = await getNetworksService<NetworkServiceData>(api);
-        if (result) {
-            setNetworks(result.data);
-        }
-    };
+    useEffect(() => {
+        let active = true;
+        getCountriesService<CountriesServiceData>(api).then((result) => {
+            if (active && result) setCountries(result.data);
+        }).catch(console.error);
+        getNetworksService<NetworkServiceData>(api).then((result) => {
+            if (active && result) setNetworks(result.data);
+        }).catch(console.error);
+        return () => { active = false; };
+    }, [api]);
 
     useEffect(() => {
-        getCountries();
-        getNetworks();
-
         const handleClickOutside = (event: MouseEvent) => {
             const searchInput = document.getElementById('search-station');
             if (
@@ -102,7 +96,7 @@ const SearchInput = ({ stations, params, setParams }: SearchInputProps) => {
         if (!locationState) {
             setNetworkSelected("");
         }
-    }, [codeSelected]);
+    }, [codeSelected, locationState]);
 
     useEffect(() => {
         if (locationState?.mainParams) {
@@ -113,13 +107,13 @@ const SearchInput = ({ stations, params, setParams }: SearchInputProps) => {
     }, [locationState]);
 
     useEffect(() => {
-        setParams({
-            ...params,
+        setParams((prev) => ({
+            ...prev,
             country_code: codeSelected,
             network_code: networkSelected.toLowerCase(),
             station_code: locationState?.mainParams?.station_code ?? "",
-        });
-    }, [networkSelected, codeSelected]);
+        }));
+    }, [networkSelected, codeSelected, locationState?.mainParams?.station_code, setParams]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -241,11 +235,9 @@ const SearchInput = ({ stations, params, setParams }: SearchInputProps) => {
                             setDropdownClassnames("hidden");
                             setCodeSelected("");
                             setNetworkSelected("");
-                            location.state
-                                ? location.state.mainParams
-                                    ? delete location.state.mainParams
-                                    : null
-                                : null;
+                            if (location.state?.mainParams) {
+                                delete location.state.mainParams;
+                            }
 
                             setParams({
                                 ...params,

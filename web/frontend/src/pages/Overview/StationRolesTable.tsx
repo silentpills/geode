@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import {
     StationRoleModal,
     Pagination,
@@ -53,7 +53,9 @@ const StationRolesTable = () => {
             if (bParams.limit) {
                 setPages(Math.ceil(res.total_count / bParams.limit));
             }
-            res.data && res.data.length === 0 && handlePage(1);
+            if (res.data && res.data.length === 0) {
+                handlePage(1);
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -102,9 +104,14 @@ const StationRolesTable = () => {
         getStationRoles();
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handlePage.
+    const loadInitialPage = useEffectEvent(() => {
         getStationRoles();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = ["Name"];
 
@@ -120,7 +127,9 @@ const StationRolesTable = () => {
     }, [stationRoles]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
     return (
         <TableCard

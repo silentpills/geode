@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
     AddFileModal,
     Alert,
@@ -117,28 +117,14 @@ const AddVisitModal = ({
 
     const { formState, dispatch } = useFormReducer(VISIT_STATE);
 
-    const formattedState = {
-        ...VISIT_STATE,
-        campaign: campaignB
-            ? "(" +
-              campaignB?.name +
-              ")" +
-              " " +
-              campaignB?.start_date +
-              " - " +
-              campaignB?.end_date
-            : "",
-        station: String(station?.api_id),
-    };
-
-    const getPeople = async () => {
+    const getPeople = useCallback(async () => {
         try {
             const res = await getPeopleService<PeopleServiceData>(api);
             setPeople(res.data);
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     const addVisit = async () => {
         try {
@@ -350,14 +336,20 @@ const AddVisitModal = ({
 
     useEffect(() => {
         getPeople();
-    }, []);
+    }, [getPeople]);
 
     useEffect(() => {
         dispatch({
             type: "set",
-            payload: formattedState,
+            payload: {
+                ...VISIT_STATE,
+                campaign: campaignB
+                    ? `(${campaignB.name}) ${campaignB.start_date} - ${campaignB.end_date}`
+                    : "",
+                station: String(station?.api_id),
+            },
         });
-    }, [station, campaignB]);
+    }, [station?.api_id, campaignB, dispatch]);
 
     useEffect(() => {
         dispatch({
@@ -367,7 +359,7 @@ const AddVisitModal = ({
                 inputValue: peopleSelected?.join(" / ") ?? "",
             },
         });
-    }, [peopleSelected]);
+    }, [peopleSelected, dispatch]);
 
     const handleCloseModal = () => {
         reFetch();
@@ -379,7 +371,9 @@ const AddVisitModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     const inputRefCampaign = useRef<HTMLInputElement>(null);
@@ -414,16 +408,9 @@ const AddVisitModal = ({
                     return person ? `${person.first_name} ${person.last_name}` : '';
                 }).filter(name => name !== '');
                 setPeopleSelected(peoplesNames);
-                dispatch({
-                    type: "change_value",
-                    payload: {
-                        inputName: "people",
-                        inputValue: peoplesNames.join(" / "),
-                    },
-                });
             }
         }
-    }, [formState.campaign])
+    }, [formState.campaign, campaigns, people])
 
     return (
         <Modal
@@ -905,11 +892,11 @@ const AddVisitModal = ({
                             className="btn btn-success w-6/12"
                             type={step !== 1 ? "button" : "submit"}
                             onClick={() => {
-                                step === 2
-                                    ? setStep(step + 1)
-                                    : step === 3
-                                      ? closeModal()
-                                      : null;
+                                if (step === 2) {
+                                    setStep(step + 1);
+                                } else if (step === 3) {
+                                    closeModal();
+                                }
                             }}
                             disabled={
                                 loading ||
@@ -949,9 +936,11 @@ const AddVisitModal = ({
                     reFetch={() => {
                         setFileType(undefined);
                         setMsg(undefined);
-                        fileType === "visitImage"
-                            ? getVisitImagesById()
-                            : getFiles();
+                        if (fileType === "visitImage") {
+                            getVisitImagesById();
+                        } else {
+                            getFiles();
+                        }
                         // getAll();
                     }}
                 />

@@ -113,7 +113,7 @@ const FileDetails = ({
                 },
             });
         }
-    }, [files]);
+    }, [files, file.id, id, pageType, dispatch]);
 
 
     const deleteFile = (id: string) => {
@@ -162,7 +162,9 @@ const FileDetails = ({
 
     useEffect(() => {
         setLoading(true);
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
         setLoading(false);
     }, [modals]);
     

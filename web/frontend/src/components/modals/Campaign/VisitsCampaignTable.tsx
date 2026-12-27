@@ -11,12 +11,7 @@ const VisitsCampaignTable = ({
     visits,
     campsToShow,
 }: VisitsCampaignTableProps) => {
-    const [groupedVisits, setGroupedVisits] = React.useState<
-        { date: string; visits: StationVisitsData[] }[] | undefined
-    >(undefined);
-
-
-    const groupVisits = () => {
+    const groupedVisits = React.useMemo(() => {
         const grouped: { date: string; visits: StationVisitsData[] }[] = [];
         if (visits) {
             for (let i = 0; i < visits.length; i++) {
@@ -53,13 +48,9 @@ const VisitsCampaignTable = ({
                         grouped.push(auxiliarGroup);
                     }
                 }
-                setGroupedVisits(grouped);
             }
         }
-    };
-
-    React.useEffect(() => {
-        groupVisits();
+        return grouped;
     }, [visits]);
 
     const getPeopleString = (visit: StationVisitsData) => {

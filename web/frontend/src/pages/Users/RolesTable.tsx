@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { RoleModal, Pagination, Table, TableCard } from "@componentsReact";
 
 import { useAuth, useApi } from "@hooks";
@@ -84,9 +84,14 @@ const RolesTable = () => {
         paginateRoles(newParams);
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handleRolesPages.
+    const loadInitialPage = useEffectEvent(() => {
         getRoles();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = ["Name", "Api Role", "All Endpoints Allowed", "Active"];
     const body = useMemo(() => {
@@ -101,7 +106,9 @@ const RolesTable = () => {
     }, [roles]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

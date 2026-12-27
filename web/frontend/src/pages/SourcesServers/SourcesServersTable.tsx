@@ -13,7 +13,7 @@ import {
     SourcesStationsServiceData,
 } from "@types";
 import { AxiosInstance } from "axios";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 interface SourcesServersPageProps {
     setModals: React.Dispatch<
@@ -97,7 +97,7 @@ const SourcesServersPage = ({
         });
     };
 
-    const getSourcesStationsByServerId = async () => {
+    const getSourcesStationsByServerId = useCallback(async () => {
         try {
             setViewLoading(true);
             const res =
@@ -113,7 +113,7 @@ const SourcesServersPage = ({
         } finally {
             setViewLoading(false);
         }
-    };
+    }, [api, sourceServer?.server_id]);
 
     useEffect(() => {
         if (
@@ -124,7 +124,7 @@ const SourcesServersPage = ({
         ) {
             getSourcesStationsByServerId();
         }
-    }, [sourceServer]);
+    }, [sourceServer, modals, getSourcesStationsByServerId]);
 
     return (
         <TableCard

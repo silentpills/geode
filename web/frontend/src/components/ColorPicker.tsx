@@ -18,7 +18,7 @@ const ColorPicker = ({colores, oldColor, colorPicked, setColorPicked}: ColorPick
         if(oldColor){
             setColorPicked(oldColor);
         }
-    },[oldColor]);
+    }, [oldColor, setColorPicked]);
 
 
     const divClass = (color: string) =>{

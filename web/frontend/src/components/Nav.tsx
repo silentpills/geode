@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 
 import {
@@ -46,7 +46,7 @@ const Nav = () => {
         });
     };
 
-    const serverHealthCheck = async () => {
+    const serverHealthCheck = useCallback(async () => {
         try {
             const res = await getServerHealthService<
                 healthCheck | ErrorResponse
@@ -66,10 +66,12 @@ const Nav = () => {
             });
             console.error(err);
         }
-    };
+    }, [api]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
@@ -78,7 +80,7 @@ const Nav = () => {
         const intervalId = setInterval(serverHealthCheck, 30000);
 
         return () => clearInterval(intervalId);
-    }, []); // eslint-disable-line
+    }, [serverHealthCheck]);
 
     return (
         <>

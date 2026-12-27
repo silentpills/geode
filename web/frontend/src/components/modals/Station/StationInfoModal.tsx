@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { omitFields } from "@utils/omitFields";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { StatsModal, Modal, Pagination, Table, RinexAddModal } from "@componentsReact";
 import { PlusCircleIcon } from "@heroicons/react/24/outline";
 
@@ -58,13 +59,9 @@ const StationInfoModal = ({
 
     const [loading, setLoading] = useState<boolean>(true);
 
-    const {
-        api_id, // eslint-disable-line
-        network_code, // eslint-disable-line
-        station_code, // eslint-disable-line
-        receiver_vers, // eslint-disable-line
-        ...restOfStationInfo
-    } = stationInfos?.[0] || {};
+    const hiddenColumns = [
+        "api_id", "network_code", "station_code", "receiver_vers",
+    ] as const;
 
     const AddStationInfoDropdown = () => (
         <div className="dropdown dropdown-end dropdown-hover">
@@ -129,26 +126,18 @@ const StationInfoModal = ({
         </div>
     );
 
-    const titles = Object.keys(restOfStationInfo || {}).sort((a, b) => {
+    const firstRow = stationInfos?.[0];
+    const titles = Object.keys(firstRow ? omitFields(firstRow, ...hiddenColumns) : {}).sort((a, b) => {
         if (a === "date_start") return -1;
         if (b === "date_start") return 1;
         if (a === "date_end") return -1;
         if (b === "date_end") return 1;
         return 0;
     });
-    const tableData = stationInfos?.map(
-        ({
-            api_id, // eslint-disable-line
-            network_code, // eslint-disable-line
-            station_code, // eslint-disable-line
-            receiver_vers, // eslint-disable-line
-            date_start,
-            date_end,
-            ...restOfStationInfo
-        }: StationInfoData) => {
-            return [date_start, date_end, ...Object.values(restOfStationInfo)];
-        },
-    );
+    const tableData = stationInfos?.map((info: StationInfoData) => {
+        const { date_start, date_end, ...rest } = omitFields(info, ...hiddenColumns);
+        return [date_start, date_end, ...Object.values(rest)];
+    });
 
     const REGISTERS_PER_PAGE = 15; // Es el mismo que params.limit
 
@@ -166,16 +155,14 @@ const StationInfoModal = ({
         | undefined
     >(undefined);
 
-    const [params, setParams] = useState<GetParams>(bParams);
-
     // PAGINATION... HEADACHE
     const [activePage, setActivePage] = useState<number>(1);
     const [pages, setPages] = useState<number>(0);
     const PAGES_TO_SHOW = 2;
 
-    const getAllStationInfo = async (totalCount: number, limit = 0) => {
+    const getAllStationInfo = useCallback(async (totalCount: number, limit = 0) => {
         const newParams = {
-            ...params,
+            ...bParams,
             limit: limit,
             offset: totalCount,
         };
@@ -186,9 +173,9 @@ const StationInfoModal = ({
         );
 
         return [...res.data];
-    };
+    }, [api, bParams]);
 
-    const getStationInfo = async () => {
+    const getStationInfo = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationInfoService<StationInfoServiceData>(
@@ -217,9 +204,9 @@ const StationInfoModal = ({
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, bParams, getAllStationInfo, rinexStationInfo]);
 
-    const getLastStationInfo = async () => {
+    const getLastStationInfo = useCallback(async () => {
         const arrInfo = await getAllStationInfo(totalCount - 1, totalCount);
 
         const last = arrInfo[arrInfo.length - 1] as StationInfoData;
@@ -236,7 +223,7 @@ const StationInfoModal = ({
             };
             setLastStationInfo(formmatedLast);
         }
-    };
+    }, [getAllStationInfo, totalCount]);
 
     const paginateStationInfo = async (newParams: GetParams) => {
         try {
@@ -271,12 +258,11 @@ const StationInfoModal = ({
         if (page < 1 || page > pages) return;
 
         const newParams = {
-            ...params,
+            ...bParams,
             limit: REGISTERS_PER_PAGE,
             offset: REGISTERS_PER_PAGE * (page - 1),
         };
 
-        setParams(newParams);
         setActivePage(page);
         paginateStationInfo(newParams);
     };
@@ -285,17 +271,19 @@ const StationInfoModal = ({
         if (station && bParams.network_code && bParams.station_code) {
             getStationInfo();
         }
-    }, [station]); // eslint-disable-line
+    }, [station, bParams.network_code, bParams.station_code, getStationInfo]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
         if (totalCount > 0) {
             getLastStationInfo();
         }
-    }, [totalCount, stationInfos]); // eslint-disable-line
+    }, [totalCount, stationInfos, getLastStationInfo]);
 
 
     return (

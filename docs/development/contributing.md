@@ -87,8 +87,8 @@ code, CLI modules, maintenance tools, and backend management commands. The legac
 backend has a wider style/type backlog outside that scope.
 `pixi run --locked typecheck` is informational in CI and manual locally; it is
 not part of `check`.
-`pixi run -e frontend frontend:lint` is available for working through the existing
-frontend lint backlog. The TypeScript/Vite build is required in CI.
+Run `pixi run --locked -e frontend frontend:lint` locally before pushing frontend
+changes. ESLint requires zero errors and warnings. CI checks the TypeScript/Vite build.
 
 ## Hooks
 

@@ -81,20 +81,11 @@ const MergePeopleModal = ({
         mergePeople();
     };
 
-    const filterPeople = (people: People[]) => {
-        const filteredPeople = people.map((person) => {
-            if (person) {
-                return getFullName(person.first_name, person.last_name);
-            }
-        });
-        return filteredPeople;
-    };
-
     useEffect(() => {
         if (body && body.length > 0) {
-            const filteredPeople = filterPeople(body).filter(
-                (person): person is string => person !== undefined,
-            );
+            const filteredPeople = body
+                .filter(Boolean)
+                .map((person) => getFullName(person.first_name, person.last_name));
             filteredPeople.sort((a, b) => a.localeCompare(b));
             setPeople(filteredPeople);
         }

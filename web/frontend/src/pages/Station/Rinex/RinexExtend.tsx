@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { Alert, Modal } from "@componentsReact";
 
 import { ArrowsUpDownIcon } from "@heroicons/react/24/outline";
@@ -115,7 +115,9 @@ const RinexExtend = ({
         }
     };
 
-    const getStationInfoByApiId = async (apiId: number) => {
+    // Advance the confirmed extension once per response. A changed callback
+    // or API client must never replay the station update.
+    const getStationInfoByApiId = useEffectEvent(async (apiId: number) => {
         try {
             setLoading(true);
             if (apiId) {
@@ -139,9 +141,9 @@ const RinexExtend = ({
         } finally {
             setLoading(false);
         }
-    };
+    });
 
-    const putStationInfo = async () => {
+    const putStationInfo = useEffectEvent(async () => {
         try {
             setLoading(true);
 
@@ -176,7 +178,7 @@ const RinexExtend = ({
         } finally {
             setLoading(false);
         }
-    };
+    });
 
     useEffect(() => {
         if (stationInfoApiId) {

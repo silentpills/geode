@@ -120,16 +120,6 @@ const TimeSeriesParams = ({stationId, refetch, solution, jumpsData, periodicData
         }
     }
 
-    const getJumpTypes = async () =>{
-        try{
-            const res = await getJumpTypesService<{jump_types: JumpType[]}>(api);
-            setJumpTypes(res.jump_types);
-        }
-        catch(e){
-            console.error(e);
-        }
-    }
-
     const chosenRowColor = (action: string) => {
         if(action === "-"){
             return "bg-gray-200"
@@ -205,8 +195,14 @@ const TimeSeriesParams = ({stationId, refetch, solution, jumpsData, periodicData
     }
     
     useEffect(() => {
-        getJumpTypes();
-    },[])
+        let active = true;
+        getJumpTypesService<{ jump_types: JumpType[] }>(api)
+            .then((res) => {
+                if (active) setJumpTypes(res.jump_types);
+            })
+            .catch(console.error);
+        return () => { active = false; };
+    }, [api]);
 
     useEffect(() => {
         if(modalType){
@@ -233,7 +229,9 @@ const TimeSeriesParams = ({stationId, refetch, solution, jumpsData, periodicData
     }, [modalType]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
 

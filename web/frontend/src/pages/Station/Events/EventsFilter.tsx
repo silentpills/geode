@@ -1,3 +1,4 @@
+import { omitFields } from "@utils/omitFields";
 import { Modal } from "@componentsReact";
 import { useFormReducer } from "@hooks/index";
 import { EVENTS_FILTERS_STATE } from "@utils/reducerFormStates";
@@ -50,13 +51,13 @@ const EventsFilter = ({
 
     useEffect(() => {
         if (Object.values(filters).some((r) => r.length > 0)) {
-            const { station_code, network_code, ...rest } = filters; // eslint-disable-line
+            const rest = omitFields(filters, "station_code", "network_code");
             dispatch({
                 type: "set",
                 payload: rest,
             });
         }
-    }, [filters]);
+    }, [filters, dispatch]);
 
     const titlesToIgnore = [
         "event_date_since",

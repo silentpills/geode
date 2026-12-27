@@ -147,7 +147,9 @@ const AddCampaignModal = ({
     const errorBadge = msg?.errors?.errors?.map((e) => e.attr);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
@@ -156,22 +158,18 @@ const AddCampaignModal = ({
                 type: "set",
                 payload: campaign,
             });
-            if(campaign.default_people){
-                const peopleNames = campaign.default_people.map((p: number) => {
-                    const person = people?.find((person) => person.id === p);
-                    return person ? `${person.first_name} ${person.last_name}` : "";
-                });
-                dispatch({
-                    type: "change_value",
-                    payload: {
-                        inputName: "default_people",
-                        inputValue: peopleNames,
-                    },
-                });
-                setSelectedPeople(peopleNames);
-            }
         }
-    }, [campaign]);
+    }, [campaign, dispatch]);
+
+    useEffect(() => {
+        if (campaign?.default_people) {
+            const names = campaign.default_people.map((id: number) => {
+                const person = people?.find((person) => person.id === id);
+                return person ? `${person.first_name} ${person.last_name}` : "";
+            });
+            setSelectedPeople(names);
+        }
+    }, [campaign, people]);
 
     useEffect(() => {
         dispatch({
@@ -181,7 +179,7 @@ const AddCampaignModal = ({
                 inputValue: selectedPeople,
             },
         });
-    }, [selectedPeople]);
+    }, [selectedPeople, dispatch]);
 
     return (
         <Modal

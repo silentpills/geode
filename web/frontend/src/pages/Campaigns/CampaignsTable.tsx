@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
     AddCampaignModal,
     Pagination,
@@ -69,7 +69,7 @@ const CampaignsTable = () => {
 
     const [params, setParams] = useState<GetParams>(bParams);
 
-    const getPeople = async () => {
+    const getPeople = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getPeopleService<PeopleServiceData>(api, {"without_photo":true});
@@ -79,9 +79,9 @@ const CampaignsTable = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
-    const getCampaigns = async () => {
+    const getCampaigns = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationCampaignsService<CampaignsServiceData>(
@@ -98,9 +98,9 @@ const CampaignsTable = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, bParams]);
 
-    const getVisits = async () => {
+    const getVisits = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationVisitsService<StationVisitsServiceData>(
@@ -120,7 +120,7 @@ const CampaignsTable = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
     const paginateCampaigns = async (newParams: GetParams) => {
         try {
@@ -167,7 +167,7 @@ const CampaignsTable = () => {
         getVisits();
         getCampaigns();
         getPeople();
-    }, []); // eslint-disable-line
+    }, [getPeople, getVisits, getCampaigns]);
 
     useEffect(() => {
         if (campaigns && visits) {
@@ -207,7 +207,9 @@ const CampaignsTable = () => {
         });
     }, [campaigns, people]);
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
 

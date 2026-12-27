@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Menu, MenuButton, MenuContent, Modal } from "@componentsReact";
 
 import { useApi, useAuth, useFormReducer, useFormValidation } from "@hooks";
@@ -80,7 +80,7 @@ const RinexFilter = ({
 
     const [loading, setLoading] = useState<boolean>(false);
 
-    const getReceivers = async () => {
+    const getReceivers = useCallback(async () => {
         try {
             const res = await getReceiversService<ReceiversServiceData>(api);
             if (res) {
@@ -89,9 +89,9 @@ const RinexFilter = ({
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const getAntennas = async () => {
+    const getAntennas = useCallback(async () => {
         try {
             const res = await getAntennasService<AntennaServiceData>(api);
             if (res) {
@@ -100,7 +100,7 @@ const RinexFilter = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { value, name } = e.target;
@@ -150,7 +150,7 @@ const RinexFilter = ({
                 payload: filters,
             });
         }
-    }, [filters]);
+    }, [filters, dispatch]);
 
     useEffect(() => {
         const fetchAllData = async () => {
@@ -164,7 +164,7 @@ const RinexFilter = ({
             }
         };
         fetchAllData();
-    }, []);
+    }, [getReceivers, getAntennas]);
 
     const inputRefAntennaType = useRef<HTMLInputElement>(null);
 

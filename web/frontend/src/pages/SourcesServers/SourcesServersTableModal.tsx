@@ -159,10 +159,12 @@ const SourcesServersTableModal = ({handleClose, type, refetch, sourcesFormats, s
                 payload: sourceServer
             })
         }
-    }, [sourceServer])
+    }, [sourceServer, dispatch])
 
     useEffect(() => { 
-        deleteModals && deleteModals.show && showModal(deleteModals.title);
+        if (deleteModals && deleteModals.show) {
+            showModal(deleteModals.title);
+        }
     }, [deleteModals])
 
     return (  
@@ -173,7 +175,9 @@ const SourcesServersTableModal = ({handleClose, type, refetch, sourcesFormats, s
             handleCloseModal={() => {
                 handleClose();
                 setMsg(undefined);
-                success && refetch();
+                if (success) {
+                    refetch();
+                }
             }}
         >
             <div className="flex flex-col justify-cenmter items-center gap-4">

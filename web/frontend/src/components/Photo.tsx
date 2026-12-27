@@ -84,7 +84,9 @@ const Photo = ({ phArray, loader, reFetch }: Props) => {
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     const editFunction = () => {

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { usePDF } from "@react-pdf/renderer";
 import { Pdf } from "@componentsReact";
 
@@ -267,11 +267,9 @@ const PdfContainer = ({
                 getStationImages(),
                 getRinex(),
             ]);
-        } catch (err) {
+        } catch {
             setMessage({ error: true, msg: "Error fetching data" });
             setLoadedPdfData(true);
-
-            // console.error(err);
         } finally {
             setLoading(false);
         }
@@ -366,58 +364,52 @@ const PdfContainer = ({
 
     // SI LOADEDPDFDATA ES TRUE, SE VA EL MODAL DE LOADING.
 
-    useEffect(() => {
-        const preparePdfData = async () => {
-            try {
-                if (
-                    (loadPdf && !loadedMap) ||
-                    (!loadPdf && !loadedMap) ||
-                    loading
-                )
-                    return;
+    // Capture the current report inputs when data and both map previews are ready.
+    const preparePdfData = useEffectEvent(async () => {
+        try {
+            let processedImages = visitImages;
+            let stationProcessedImages = images;
 
-                let processedImages = visitImages;
-                let stationProcessedImages = images;
-
-                if (visitImages && visitImages?.length > 0) {
-                    processedImages = (await processImages(
-                        visitImages,
-                    )) as StationVisitsFilesData[];
-                }
-
-                if (images && images?.length > 0) {
-                    stationProcessedImages = (await processImages(
-                        images,
-                    )) as StationImagesData[];
-                }
-
-                updateInstance(
-                    <Pdf
-                        stationInfo={stationInfo}
-                        monuments={monuments}
-                        station={station}
-                        stationMeta={stationMeta}
-                        people={people}
-                        images={stationProcessedImages}
-                        firstRinex={firstRinex}
-                        lastRinex={lastRinex}
-                        stationLocationScreen={stationLocationScreen}
-                        stationLocationDetailScreen={
-                            stationLocationDetailScreen
-                        }
-                        visits={visits}
-                        visitFiles={files}
-                        visitGnssFiles={gnssFiles}
-                        visitImages={processedImages}
-                    />,
-                );
-            } catch (err) {
-                console.error(err);
+            if (visitImages && visitImages?.length > 0) {
+                processedImages = (await processImages(
+                    visitImages,
+                )) as StationVisitsFilesData[];
             }
-        };
 
+            if (images && images?.length > 0) {
+                stationProcessedImages = (await processImages(
+                    images,
+                )) as StationImagesData[];
+            }
+
+            updateInstance(
+                <Pdf
+                    stationInfo={stationInfo}
+                    monuments={monuments}
+                    station={station}
+                    stationMeta={stationMeta}
+                    people={people}
+                    images={stationProcessedImages}
+                    firstRinex={firstRinex}
+                    lastRinex={lastRinex}
+                    stationLocationScreen={stationLocationScreen}
+                    stationLocationDetailScreen={
+                        stationLocationDetailScreen
+                    }
+                    visits={visits}
+                    visitFiles={files}
+                    visitGnssFiles={gnssFiles}
+                    visitImages={processedImages}
+                />,
+            );
+        } catch (err) {
+            console.error(err);
+        }
+    });
+
+    useEffect(() => {
         if (!loadPdf && loadedMap && !loading) {
-            preparePdfData(); // Llamar a la función de preparación
+            void preparePdfData();
         }
     }, [loadPdf, loadedMap, loading, visitImages]);
 
@@ -429,15 +421,17 @@ const PdfContainer = ({
         }
     }, [instance, blobUrl, loadPdf, loading]);
 
-    useEffect(() => {
-        if (blobUrl) {
-            const link = document.createElement("a");
+    const downloadReport = useEffectEvent((url: string) => {
+        const link = document.createElement("a");
 
-            link.href = blobUrl;
-            link.download = `${station?.network_code?.toUpperCase() ?? "none"}.${station?.station_code?.toUpperCase() ?? "none"}-INFO.pdf`;
-            link.click();
-            setLoadedPdfData(true);
-        }
+        link.href = url;
+        link.download = `${station?.network_code?.toUpperCase() ?? "none"}.${station?.station_code?.toUpperCase() ?? "none"}-INFO.pdf`;
+        link.click();
+        setLoadedPdfData(true);
+    });
+
+    useEffect(() => {
+        if (blobUrl) downloadReport(blobUrl);
     }, [blobUrl]);
 
     return (

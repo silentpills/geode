@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
+import { omitFields } from "@utils/omitFields";
 import { useEffect, useState } from "react";
 import { Alert, Menu, MenuButton, MenuContent, Modal } from "@componentsReact";
 
@@ -52,18 +52,13 @@ const AddCampaignModal = ({
             if (!visitId) return null;
             setLoading(true);
 
-            const {
-                name,
-                people_id,
-                comments,
-                navigation_actual_file,
-                log_sheet_actual_file,
-                log_sheet_filename,
-                navigation_filename,
-                ...rest
-            } = formState;
+            const rest = omitFields(
+                formState,
+                "name", "people_id", "comments", "navigation_actual_file",
+                "log_sheet_actual_file", "log_sheet_filename", "navigation_filename",
+            );
 
-            rest.campaign = name.split("(").pop()?.split(")")[0] ?? null;
+            rest.campaign = formState.name.split("(").pop()?.split(")")[0] ?? null;
 
             const formData = new FormData();
 
@@ -123,7 +118,7 @@ const AddCampaignModal = ({
                 },
             });
         }
-    }, [formState.campaign_id]);
+    }, [formState.campaign_id, campaigns, dispatch]);
 
     const handleCloseModal = () => {
         reFetch();

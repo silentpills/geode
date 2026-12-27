@@ -105,7 +105,6 @@ const iconClass = (
         const status = s.status;
         const foundColor = statuses.find((t) => t.name === status)?.color;
         if (foundColor) {
-            6;
             color = foundColor;
         }
         return color;

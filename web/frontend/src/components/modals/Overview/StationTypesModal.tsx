@@ -95,7 +95,7 @@ const StationTypesModal = ({
                 payload: StationType,
             });
         }
-    }, [StationType]); // eslint-disable-line
+    }, [StationType, dispatch]);
 
     const postType = async () => {
         try {
@@ -219,7 +219,9 @@ const StationTypesModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

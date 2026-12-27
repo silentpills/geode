@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { omitFields } from "@utils/omitFields";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Alert, ConfirmDeleteModal, MenuButton, Menu, MenuContent, Modal} from "@componentsReact";
 import { delPeopleService, getUsersService, patchPeopleService, postPeopleService} from "@services";
 import { useAuth, useApi, useFormReducer } from "@hooks";
@@ -58,14 +59,14 @@ const StationPeopleModal = ({
         position: "",
     });
 
-    const getUsers = async () => {
+    const getUsers = useCallback(async () => {
         try {
             const res = await getUsersService<UsersServiceData>(api);
             setUsers(res.data);
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     useEffect(() => {
         if (Person) {
@@ -78,13 +79,13 @@ const StationPeopleModal = ({
                 payload: rest,
             });
         }
-    }, [Person]); // eslint-disable-line
+    }, [Person, dispatch]);
 
     const postPerson = async () => {
         try {
             setLoading(true);
 
-            const { id, photo_actual_file, user, ...data } = formState; // eslint-disable-line
+            const { photo_actual_file, user, ...data } = omitFields(formState, "id");
 
             const formData = new FormData();
 
@@ -128,7 +129,7 @@ const StationPeopleModal = ({
         try {
             setLoading(true);
 
-            const { id, user, photo_actual_file, ...data } = formState; // eslint-disable-line
+            const { user, photo_actual_file, ...data } = omitFields(formState, "id");
 
             const formData = new FormData();
 
@@ -238,12 +239,14 @@ const StationPeopleModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
         getUsers();
-    }, []);
+    }, [getUsers]);
 
     const inputRef = useRef<HTMLInputElement>(null);
     

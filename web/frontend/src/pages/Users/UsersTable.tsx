@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { UsersModal, Pagination, Table } from "@componentsReact";
 
 import { useAuth, useApi } from "@hooks";
@@ -83,9 +83,14 @@ const UsersTable = () => {
         paginateUsers(newParams);
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handlePage.
+    const loadInitialPage = useEffectEvent(() => {
         getUsers();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = [
         "First Name",
@@ -114,7 +119,9 @@ const UsersTable = () => {
     }, [users]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

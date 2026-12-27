@@ -15,7 +15,7 @@ import {
     ZoomControl,
 } from "react-leaflet";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import { PopupChildren } from "@componentsReact";
 
@@ -92,22 +92,16 @@ export const ChangeView = ({
 const LoadKmzFromBase64 = ({ base64Data }: { base64Data: string }) => {
     const map = useMap();
 
-    //--------------------------------------------------Funciones--------------------------------------------------
-    const removeOldKmls = () => {
-        map.eachLayer((layer) => {
-            // Verifica si es una capa creada por omnivore
-            if (!(layer instanceof L.TileLayer)) {
-                map.removeLayer(layer);
-            }
-        });
-    };
-
     //--------------------------------------------------UseEffect--------------------------------------------------
     useEffect(() => {
         const loadKmzOrKmlFile = async () => {
             if (!base64Data) return;
 
-            removeOldKmls();
+            map.eachLayer((layer) => {
+                if (!(layer instanceof L.TileLayer)) {
+                    map.removeLayer(layer);
+                }
+            });
 
             try {
                 // const updatedBase64Data = removeMarkersFromKml(base64Data);
@@ -198,7 +192,7 @@ const LoadKmzFromBase64 = ({ base64Data }: { base64Data: string }) => {
                     } else {
                         console.error("No KML file found in KMZ.");
                     }
-                } catch (kmzError) {
+                } catch {
                     try {
                         // Intenta como KML suelto
                         const kmlString = new TextDecoder().decode(arrayBuffer);
@@ -280,72 +274,103 @@ const MapMarkers = ({
         [],
     );
 
+    // Update markers within the current viewport.
+    const updateMarkersByBounds = useCallback(() => {
+        const mapBounds = map.getBounds();
+        const mapEastCorner = mapBounds.getNorthEast();
+        const mapWestCorner = mapBounds.getSouthWest();
+
+        const filtered = stations?.filter(
+            (s) =>
+                s?.lat < mapEastCorner?.lat &&
+                s?.lon < mapEastCorner?.lng &&
+                s?.lat > mapWestCorner?.lat &&
+                s?.lon > mapWestCorner?.lng,
+        );
+
+        const filteredMarkers =
+            filters?.stationWithProblems ||
+            filters?.stationWithoutProblems ||
+            (Array.isArray(filterState?.statusOption) &&
+                filterState?.statusOption.length > 0) ||
+            (Array.isArray(filterState?.typeOption) &&
+                filterState?.typeOption.length > 0)
+                ? filtered?.filter((s) =>
+                      isStationFiltered(s, filterState, filters),
+                  )
+                : filtered;
+
+        if (map.getZoom() >= 10 && mainParams?.station_code === "") {
+            const nonOverlappedMarkers = filteredMarkers?.filter(
+                (station) =>
+                    !stationsWithOverlap?.some(
+                        (overlappedStation) =>
+                            overlappedStation.api_id === station.api_id,
+                    ),
+            );
+            setMarkersByBounds(nonOverlappedMarkers ?? []);
+        } else {
+            setMarkersByBounds(filteredMarkers);
+        }
+    }, [
+        map,
+        stations,
+        filters,
+        filterState,
+        mainParams?.station_code,
+        stationsWithOverlap,
+        setMarkersByBounds,
+    ]);
+
     //-------------------------------------------------------------------------------UseEffects--------------------------------------------------------------------------------------
     //Modify setview when refreshing the page
     useEffect(() => {
         if (posToFly) {
             map.setView(posToFly, 2);
         }
-    }, [posToFly]);
+    }, [posToFly, map]);
 
     useEffect(() => {
         if (!mapState) {
             updateMarkersByBounds();
-            // updateScale();
         }
-    }, [filters, filterState, mapState]);
+    }, [mapState, updateMarkersByBounds]);
 
-    //Used for re rendering well when coming back to station mode from earthquake mode
+    // Only animate on mode changes. Panning updates markersByBounds itself.
+    const hasVisibleMarkers = useEffectEvent(() => !!markersByBounds?.length);
     useEffect(() => {
-        if (!mapState && markersByBounds && markersByBounds.length > 0) {
-            const zoom = map.getZoom();
-            const pos = map.getCenter();
+        if (mapState || !hasVisibleMarkers()) return;
+        const zoom = map.getZoom();
+        const pos = map.getCenter();
 
-            map.setZoom(2);
-
-            setTimeout(() => {
-                map.setZoom(6);
-            }, 500);
-
-            setTimeout(() => {
-                map.setZoom(10);
-            }, 1200);
-
-            setTimeout(() => {
-                map.setZoom(4);
-            }, 1800);
-
+        map.setZoom(2);
+        const timers = [
+            setTimeout(() => map.setZoom(6), 500),
+            setTimeout(() => map.setZoom(10), 1200),
+            setTimeout(() => map.setZoom(4), 1800),
             setTimeout(() => {
                 map.setZoom(zoom);
                 map.setView(pos);
-            }, 2900);
+            }, 2900),
+        ];
+        return () => timers.forEach((timer) => clearTimeout(timer));
+    }, [mapState, map]);
+
+    // Leaflet keeps one listener per map, reading the latest filters on each move.
+    const onMove = useEffectEvent(() => {
+        if (!mapState) {
+            updateMarkersByBounds();
+        } else if (earthQuakeChosen === undefined) {
+            setEarthquakesFiltered(earthquakes);
         }
-    }, [mapState]);
+    });
 
-
-    // Updates markers when map moves
     useEffect(() => {
-        const onMove = () => {
-            if (!mapState) {
-                updateMarkersByBounds();
-            }
-            if (mapState && earthQuakeChosen === undefined)
-                updateEarthquakeMarkers();
-        };
         map.on("move", onMove);
-
         return () => {
             map.off("move", onMove);
         };
-    }, [
-        stations,
-        earthquakes,
-        map,
-        filters,
-        filterState,
-        mapState,
-        earthQuakeChosen,
-    ]);
+    }, [map]);
 
     //Updates storage when you modify zoom and position
     //set map on pan when dragging
@@ -374,19 +399,17 @@ const MapMarkers = ({
             map.off("zoomend", onZoomEnd);
             map.off("moveend", onMoveEnd);
         };
-    }, [map]);
+    }, [map, setLastPosition, setLastZoomLevel]);
 
-    // Update markers when initialcenter changes
-    useEffect(() => {
-        if (initialCenter) {
-            if (!mapState) {
-                map.setView(
-                    initialCenter,
-                    lastZoomLevel ? parseInt(lastZoomLevel) : 8,
-                );
-                updateMarkersByBounds();
-            }
+    // Read the saved zoom on a center change without recentering on every zoom.
+    const centerStations = useEffectEvent((center: LatLngExpression) => {
+        if (!mapState) {
+            map.setView(center, lastZoomLevel ? parseInt(lastZoomLevel) : 8);
+            updateMarkersByBounds();
         }
+    });
+    useEffect(() => {
+        if (initialCenter) centerStations(initialCenter);
     }, [initialCenter, map]);
 
     // Forces map and marker renders when you get earthquake affected stations
@@ -394,20 +417,18 @@ const MapMarkers = ({
         if (earthquakes.length > 0) {
             setForceRenderMarker((prev) => prev + 1);
         }
-    }, [earthquakeAffectedStations]);
+    }, [earthquakeAffectedStations, earthquakes.length]);
 
     useEffect(() => {
-        removeOldKmls();
+        map.eachLayer((layer) => {
+            // Remove all layers except TileLayer and Markers
+            if (!(layer instanceof L.TileLayer) && !(layer instanceof L.Marker)) {
+                map.removeLayer(layer);
+            }
+        });
         setForceRenderMarker((prev) => prev + 1);
         // removeAllStations();
-    }, [earthQuakeChosen]);
-
-    useEffect(() => {
-        getStationStatuses();
-        getStationTypes();
-        overlappedStationsByScale();
-        updateMarkersByBounds();
-    }, []);
+    }, [earthQuakeChosen, map]);
 
     useEffect(() => {
         if (
@@ -472,12 +493,15 @@ const MapMarkers = ({
                 clusters.push(auxCluster);
             }
             setOverlappedClusters(clusters);
+        } else {
+            setStationsWithOverlap(undefined);
+            setOverlappedClusters(undefined);
         }
     }, [overlappedStations]);
 
     //-------------------------------------------------------------------------------Funciones--------------------------------------------------------------------------------------
 
-    const areStationsOverlapped = (
+    const areStationsOverlapped = useCallback((
         stationA: StationData,
         stationB: StationData,
     ) => {
@@ -508,10 +532,13 @@ const MapMarkers = ({
                 return true;
             }
         }
-    };
+    }, [map]);
 
-    const overlappedStationsByScale = () => {
-        if (!stations || stations.length === 0) return;
+    useEffect(() => {
+        if (!stations || stations.length === 0) {
+            setOverlappedStations(undefined);
+            return;
+        }
 
         // Use spatial binning to reduce number of comparisons
         const spatialBins: Record<string, StationData[]> = {};
@@ -570,50 +597,8 @@ const MapMarkers = ({
         });
 
         // Update state only once with all found pairs
-        if (overlappingPairs.length > 0) {
-            setOverlappedStations(overlappingPairs);
-        }
-    };
-
-    //Update markers considering map bounds in viewport
-    const updateMarkersByBounds = () => {
-        const mapBounds = map.getBounds();
-        const mapEastCorner = mapBounds.getNorthEast();
-        const mapWestCorner = mapBounds.getSouthWest();
-
-        const filtered = stations?.filter(
-            (s) =>
-                s?.lat < mapEastCorner?.lat &&
-                s?.lon < mapEastCorner?.lng &&
-                s?.lat > mapWestCorner?.lat &&
-                s?.lon > mapWestCorner?.lng,
-        );
-
-        const filteredMarkers =
-            filters?.stationWithProblems ||
-            filters?.stationWithoutProblems ||
-            (Array.isArray(filterState?.statusOption) &&
-                filterState?.statusOption.length > 0) ||
-            (Array.isArray(filterState?.typeOption) &&
-                filterState?.typeOption.length > 0)
-                ? filtered?.filter((s) =>
-                      isStationFiltered(s, filterState, filters),
-                  )
-                : filtered;
-
-        if (map.getZoom() >= 10 && mainParams?.station_code === "") {
-            const nonOverlappedMarkers = filteredMarkers?.filter(
-                (station) =>
-                    !stationsWithOverlap?.some(
-                        (overlappedStation) =>
-                            overlappedStation.api_id === station.api_id,
-                    ),
-            );
-            setMarkersByBounds(nonOverlappedMarkers ?? []);
-        } else {
-            setMarkersByBounds(filteredMarkers);
-        }
-    };
+        setOverlappedStations(overlappingPairs);
+    }, [stations, areStationsOverlapped]);
 
     const findStation = (s: StationAffectedInfo) => {
         return stations?.find(
@@ -621,12 +606,6 @@ const MapMarkers = ({
                 station.network_code === s.network_code &&
                 station.station_code === s.station_code,
         );
-    };
-
-    const updateEarthquakeMarkers = () => {
-        const filtered = earthquakes;
-
-        setEarthquakesFiltered(filtered);
     };
 
     const earthquakeIcon =
@@ -642,25 +621,9 @@ const MapMarkers = ({
         return `${s.location?.toUpperCase()} (M ${s.mag?.toString()}) ${new Date(s.date).toLocaleDateString()}` as string;
     };
 
-    //choses what markers show on the map according to the map state
-    const chosenToMap = () => {
-        if (mapState) {
-            return earthquakesFiltered as EarthquakeData[];
-        } else {
-            return markersByBounds as StationData[];
-        }
-    };
+    const visibleMarkers = mapState ? earthquakesFiltered : markersByBounds;
 
-    const removeOldKmls = () => {
-        map.eachLayer((layer) => {
-            // Remove all layers except TileLayer and Markers
-            if (!(layer instanceof L.TileLayer) && !(layer instanceof L.Marker)) {
-                map.removeLayer(layer);
-            }
-        });
-    };
-
-    const getStationStatuses = async () => {
+    const getStationStatuses = useCallback(async () => {
         try {
             const res =
                 await getStationStatusService<StationStatusServiceData>(api);
@@ -676,9 +639,9 @@ const MapMarkers = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getStationTypes = async () => {
+    const getStationTypes = useCallback(async () => {
         try {
             const res =
                 await getStationTypesService<StationTypeServiceData>(api);
@@ -694,7 +657,12 @@ const MapMarkers = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
+
+    useEffect(() => {
+        getStationStatuses();
+        getStationTypes();
+    }, [getStationStatuses, getStationTypes]);
 
     // const removeAllStations = () => {
     //     map.eachLayer((layer) => {
@@ -704,13 +672,13 @@ const MapMarkers = ({
     //     });
     // };
 
-    const isNearTop = (station: StationData) => {
+    const isNearTop = useCallback((station: StationData) => {
         const result = station.lat;
         if (85.0511 - 3.8 < result) {
             map.setView([station.lat, station.lon], 10);
             setIsDaangerousPopup(true);
         }
-    };
+    }, [map]);
 
     const createClusterWithProblem = function (cluster: MarkerCluster) {
         return L.divIcon({
@@ -781,7 +749,7 @@ const MapMarkers = ({
         } else if (!isDangerousPopup) {
             map.setMinZoom(4);
         }
-    }, [isDangerousPopup]);
+    }, [isDangerousPopup, map]);
 
     const markerClusters = useMemo(() => {
         if (!map || !overlappedClusters) return null;
@@ -838,7 +806,7 @@ const MapMarkers = ({
                 </MarkerClusterGroup>
             );
         });
-    }, [overlappedClusters, map]);
+    }, [overlappedClusters, map, isNearTop, mainParams, types, statuses]);
 
     return (
         <>
@@ -894,8 +862,8 @@ const MapMarkers = ({
                 overlappedClusters &&
                 overlappedClusters.length > 0 &&
                 markerClusters}
-            {markersByBounds &&
-                chosenToMap()
+            {visibleMarkers &&
+                visibleMarkers
                     .filter((s) => s?.lat != null && s?.lon != null)
                     .map((s: StationData | EarthquakeData, index: number) => {
                         const pos: LatLngExpression = [s.lat, s.lon];
@@ -1042,7 +1010,8 @@ const Map = ({
         }
     }, [earthquakes]);
 
-    useEffect(() => {
+    // Read the current station list only when restoring the view for a mode.
+    const restoreView = useEffectEvent(() => {
         const savedZoomLevel = localStorage.getItem("lastZoomLevel");
 
         const savedPosition = localStorage.getItem("lastPosition");
@@ -1065,9 +1034,12 @@ const Map = ({
             zoom: savedZoomLevel ? parseInt(savedZoomLevel) : 8,
             center: pos,
         }));
+    });
 
+    useEffect(() => {
+        restoreView();
         setShowScroller(false);
-    }, [mapState]);
+    }, [mapState, setShowScroller]);
 
     return (
         <div className="z-10 w-full flex justify-end">

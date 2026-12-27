@@ -1,9 +1,7 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { Modal, FileDetails, FileResultCard, Alert } from "@componentsReact";
 
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore
 import Pako from "pako";
 import ExifReader from "exifreader";
 
@@ -177,7 +175,9 @@ const StationPhotoModal = ({ modalType, reFetch, setStateModal, photo ,edit }: P
                         document.getElementById("progress-value")!.innerText =
                             `${progress.toFixed(0)}%`;
 
-                        progress === 100 && setLoading(true);
+                        if (progress === 100) {
+                            setLoading(true);
+                        }
                     }
                     res = await postStationsImagesService<
                         any | FilesErrorResponse
@@ -375,7 +375,7 @@ const StationPhotoModal = ({ modalType, reFetch, setStateModal, photo ,edit }: P
         if(edit && photo){
             setGlobalDescription(photo.description);
         }
-    }, [photo]);
+    }, [edit, photo]);
 
     const getPreviewImage = (id: string) =>{
         const file = files.find((f) => String(f.id) === id)?.file;
@@ -387,7 +387,7 @@ const StationPhotoModal = ({ modalType, reFetch, setStateModal, photo ,edit }: P
         return preview;
     }
 
-    const getOriginalPhoto = async () => {
+    const getOriginalPhoto = useCallback(async () => {
         try {
             setLoading(true);
 
@@ -402,13 +402,13 @@ const StationPhotoModal = ({ modalType, reFetch, setStateModal, photo ,edit }: P
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, photo?.id]);
 
     const [originalPhoto, setOriginalPhoto] = useState<string>("");
 
     useEffect(() => {
         getOriginalPhoto();
-    }, [photo]);
+    }, [getOriginalPhoto]);
 
     return (
         <Modal

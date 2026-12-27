@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useCallback, useState } from "react";
 import { Modal, Spinner, Alert } from "@componentsReact";
 
 import { useAuth, useApi } from "@hooks";
@@ -55,7 +55,7 @@ const ImageModal = ({ photo, visit, closeModal, setStateModal, type, refetch }: 
         closeModal();
     };
 
-    const getOriginalPhoto = async () => {
+    const getOriginalPhoto = useCallback(async () => {
         try {
             setLoading(true);
 
@@ -78,7 +78,7 @@ const ImageModal = ({ photo, visit, closeModal, setStateModal, type, refetch }: 
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, visit, photo?.id]);
 
     const updatePhotoDescription = async () => {
         setLoading(true);
@@ -116,7 +116,7 @@ const ImageModal = ({ photo, visit, closeModal, setStateModal, type, refetch }: 
                 }
             }
         }
-        catch(err){
+        catch {
             setMsg({
                 status: 400,
                 errors: {
@@ -142,63 +142,60 @@ const ImageModal = ({ photo, visit, closeModal, setStateModal, type, refetch }: 
     const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         updatePhotoDescription();
-        refetch && refetch()
+        refetch?.();
     };
 
     useEffect(() => {
         getOriginalPhoto();
-    }, [photo]);
+    }, [getOriginalPhoto]);
 
-    const image = useMemo(() => {
-        return (
-            <Modal
-                close={false}
-                modalId={"ViewStationPhoto"}
-                size={"md"}
-                handleCloseModal={() => handleCloseModal()}
-                setModalState={setStateModal}
-            >
-                {originalPhoto?.name &&  (
-                    <div className="space-y-4">
+    return (
+        <Modal
+            close={false}
+            modalId={"ViewStationPhoto"}
+            size={"md"}
+            handleCloseModal={() => handleCloseModal()}
+            setModalState={setStateModal}
+        >
+            {originalPhoto?.name &&  (
+                <div className="space-y-4">
 
-                        <img
-                            className="w-full h-fit object-contain"
-                            src={
-                                "data:image/png;base64," +
-                                originalPhoto?.actual_image
-                            }
-                            alt={"photo" + originalPhoto?.name}
-                        />
-                        {originalPhoto?.description && type !== "none" &&(
-                            <p className="break-words border-t-2 border-neutral-300 pt-3 leading-6 tracking-tight text-xl font-semibold">
-                                {originalPhoto?.description}
-                            </p>
-                        )}
-                        {type === "none" &&(
-                            <form className="flex flex-col items-center space-y-2" onSubmit={handleSubmit}>
-                                <label htmlFor="description" className="text-lg font-semibold">Description</label>
-                                <input
-                                    type="text"
-                                    value={globalDescription? globalDescription: ""}
-                                    className="rounded-md text-md input input-sm input-bordered w-full"
-                                    onChange={(e) => setGlobalDescription(e.target.value)}
-                                />
-                                <button type="submit" disabled={success} className="btn btn-success mt-2 w-full">Submit</button>
-                                {loading && (
-                                    <div className="flex flex-col items-center justify-center space-y-4 w-full">
-                                        <Spinner size="lg" />
-                                    </div>
-                                )}
-                                {msg && <Alert msg={msg} />}
-                                
-                            </form>
-                        )}
-                    </div>
-                )}
-            </Modal>
-        );
-    }, [originalPhoto, loading, globalDescription]);
-    return image;
+                    <img
+                        className="w-full h-fit object-contain"
+                        src={
+                            "data:image/png;base64," +
+                            originalPhoto?.actual_image
+                        }
+                        alt={"photo" + originalPhoto?.name}
+                    />
+                    {originalPhoto?.description && type !== "none" &&(
+                        <p className="break-words border-t-2 border-neutral-300 pt-3 leading-6 tracking-tight text-xl font-semibold">
+                            {originalPhoto?.description}
+                        </p>
+                    )}
+                    {type === "none" &&(
+                        <form className="flex flex-col items-center space-y-2" onSubmit={handleSubmit}>
+                            <label htmlFor="description" className="text-lg font-semibold">Description</label>
+                            <input
+                                type="text"
+                                value={globalDescription? globalDescription: ""}
+                                className="rounded-md text-md input input-sm input-bordered w-full"
+                                onChange={(e) => setGlobalDescription(e.target.value)}
+                            />
+                            <button type="submit" disabled={success} className="btn btn-success mt-2 w-full">Submit</button>
+                            {loading && (
+                                <div className="flex flex-col items-center justify-center space-y-4 w-full">
+                                    <Spinner size="lg" />
+                                </div>
+                            )}
+                            {msg && <Alert msg={msg} />}
+
+                        </form>
+                    )}
+                </div>
+            )}
+        </Modal>
+    );
 };
 
 export default ImageModal;

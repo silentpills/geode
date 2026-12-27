@@ -46,8 +46,7 @@ const MenuContent = ({
             return;
         }
         else if (multiple) {
-            setMultipleSelected &&
-                setMultipleSelected((prev) => {
+            setMultipleSelected?.((prev) => {
                     if (prev) {
                         if (prev.includes(value)) {
                             return prev.filter((v) => v !== value);
@@ -60,16 +59,19 @@ const MenuContent = ({
                 });
         }
         else{
-            dispatch &&
-            !setMultipleSelected &&
-            dispatch({
+            if (dispatch &&
+            !setMultipleSelected) {
+                dispatch({
                 type: "change_value",
                 payload: {
                     inputName: typeKey,
                     inputValue: newValue,
                 },
             });
-            !multiple && setShowMenu(undefined);
+            }
+            if (!multiple) {
+                setShowMenu(undefined);
+            }
         }
         
     };
@@ -82,7 +84,11 @@ const MenuContent = ({
             className={`w-full flex flex-wrap items-start justify-between px-2 text-left ${disabled ? "btn-disabled" : ""}`}
             type="button"
             onClick={() => {
-                dispatch ? handleClick() : alterFunction && alterFunction();
+                if (dispatch) {
+                    handleClick();
+                } else {
+                    alterFunction?.();
+                }
             }}
             >
             <span className="flex-1 mr-2 truncate">{value}</span>

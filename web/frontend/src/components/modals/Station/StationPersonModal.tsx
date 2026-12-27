@@ -159,7 +159,9 @@ const StationPersonModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     const inputRefPerson = useRef<HTMLInputElement>(null);

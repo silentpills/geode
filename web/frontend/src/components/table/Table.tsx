@@ -235,8 +235,7 @@ const Table = ({
                                         <button
                                             className="btn btn-sm btn-circle btn-ghost"
                                             onClick={() => {
-                                                onAlterClickFunction &&
-                                                    onAlterClickFunction();
+                                                onAlterClickFunction?.();
                                                 setState(state?.[index]);
                                             }}
                                         >
@@ -299,8 +298,8 @@ const Table = ({
                                                     }
                                                         `}
                                                 onClick={() => {
-                                                    dataOnly &&
-                                                        table === "Stations" &&
+                                                    if (dataOnly &&
+                                                        table === "Stations") {
                                                         navigate(
                                                             `/${state?.[index].network_code}/${state?.[index].station_code}`,
                                                             {
@@ -314,6 +313,7 @@ const Table = ({
                                                                 },
                                                             },
                                                         );
+                                                    }
                                                 }}
                                             >
                                                 {titles[idx] === "Color" &&

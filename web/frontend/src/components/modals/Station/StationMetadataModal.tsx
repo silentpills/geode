@@ -1,5 +1,5 @@
 import { sanitizeRichText } from "@utils/richText";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
     Alert,
@@ -206,7 +206,7 @@ const StationMetadataModal = ({
         setShowAllFiles(false);
     };
 
-    const getStation = async () => {
+    const getStation = useCallback(async () => {
         try {
             const res = await getStationsService<StationServiceData>(api, {
                 network_code: station?.network_code,
@@ -218,9 +218,9 @@ const StationMetadataModal = ({
         } catch (e) {
             console.error(e);
         }
-    };
+    }, [api, station?.network_code, station?.station_code]);
 
-    const getStationMeta = async () => {
+    const getStationMeta = useCallback(async () => {
         try {
             const res = await getStationMetaService<StationMetadataServiceData>(
                 api,
@@ -232,9 +232,23 @@ const StationMetadataModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, station?.api_id]);
 
-    const getTypes = async () => {
+    const getMonumentPhotoById = useCallback(async (id: number | undefined) => {
+        try {
+            if (id) {
+                const res = await getMonumentsTypesByIdService<MonumentTypes>(
+                    api,
+                    id,
+                );
+                setChosenMonumentPhoto(res.photo_file);
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }, [api]);
+
+    const getTypes = useCallback(async () => {
         try {
             if (stationMetaMain) {
                 const status =
@@ -271,9 +285,9 @@ const StationMetadataModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, stationMetaMain, getMonumentPhotoById]);
 
-    const getRinex = async () => {
+    const getRinex = useCallback(async () => {
         try {
             const firstRes = await getRinexService<RinexServiceData>(api, {
                 network_code: station?.network_code,
@@ -293,9 +307,9 @@ const StationMetadataModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, station?.network_code, station?.station_code]);
 
-    const getStationInfo = async () => {
+    const getStationInfo = useCallback(async () => {
         try {
             const res = await getStationInfoService<StationInfoServiceData>(
                 api,
@@ -317,11 +331,11 @@ const StationMetadataModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, station?.network_code, station?.station_code]);
 
     const stationId = stationMeta?.station ?? undefined;
 
-    const getFiles = async () => {
+    const getFiles = useCallback(async () => {
         try {
             if (stationId) {
                 const res =
@@ -339,7 +353,7 @@ const StationMetadataModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, stationId]);
 
     const getFileById = async (id: number) => {
         try {
@@ -356,20 +370,6 @@ const StationMetadataModal = ({
             console.error(err);
         } finally {
             setLoadFile(false);
-        }
-    };
-
-    const getMonumentPhotoById = async (id: number | undefined) => {
-        try {
-            if (id) {
-                const res = await getMonumentsTypesByIdService<MonumentTypes>(
-                    api,
-                    id,
-                );
-                setChosenMonumentPhoto(res.photo_file);
-            }
-        } catch (err) {
-            console.error(err);
         }
     };
 
@@ -448,7 +448,7 @@ const StationMetadataModal = ({
             getStationInfo();
             getFiles();
         }
-    }, [stationMeta, station]);
+    }, [stationMeta, station, getStationInfo, getFiles]);
 
     useEffect(() => {
         Promise.all([
@@ -460,23 +460,13 @@ const StationMetadataModal = ({
         ]).then(() => {
             setLoading(false);
         });
-    }, []);
+    }, [getTypes, getRinex, getStationMeta, getStation]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
-
-    useEffect(() => {
-        const updatedRichText = classHtml(richText);
-
-        dispatch({
-            type: "change_value",
-            payload: {
-                inputName: "rinex.comments",
-                inputValue: updatedRichText,
-            },
-        });
-    }, [richText]);
 
     useEffect(() => {
         if (showMenu) {
@@ -497,17 +487,19 @@ const StationMetadataModal = ({
         }
     }, [fileToShow]);
 
+    // Equipment is read-only and may arrive after editing begins.
+    const equipment = {
+        antenna_code: stationInfo?.antenna_code ?? "",
+        antenna_serial: stationInfo?.antenna_serial ?? "",
+        height_code: stationInfo?.height_code ?? "",
+        receiver_code: stationInfo?.receiver_code ?? "",
+        receiver_serial: stationInfo?.receiver_serial ?? "",
+        receiver_version: stationInfo?.receiver_vers ?? "",
+        radome_code: stationInfo?.radome_code ?? "",
+    };
+
     const formattedData = useMemo(() => {
         return {
-            equipment: {
-                antenna_code: stationInfo?.antenna_code ?? "",
-                antenna_serial: stationInfo?.antenna_serial ?? "",
-                height_code: stationInfo?.height_code ?? "",
-                receiver_code: stationInfo?.receiver_code ?? "",
-                receiver_serial: stationInfo?.receiver_serial ?? "",
-                receiver_version: stationInfo?.receiver_vers ?? "",
-                radome_code: stationInfo?.radome_code ?? "",
-            },
             rinex: {
                 first_rinex: firstRinex?.observation_e_time ?? "",
                 last_rinex: lastRinex?.observation_e_time ?? "",
@@ -552,16 +544,31 @@ const StationMetadataModal = ({
                 auto_z: formatCoordinate(stationData?.auto_z, 3),
             },
         };
-    }, [stationType, monumentType, stationStatus, stationData, stationMeta]);
+    }, [
+        stationType, monumentType, stationStatus, stationData, stationMeta,
+        firstRinex?.observation_e_time, lastRinex?.observation_e_time,
+    ]);
 
     const { formState, dispatch } = useFormReducer(formattedData);
+
+    useEffect(() => {
+        const updatedRichText = classHtml(richText);
+
+        dispatch({
+            type: "change_value",
+            payload: {
+                inputName: "rinex.comments",
+                inputValue: updatedRichText,
+            },
+        });
+    }, [richText, dispatch]);
 
     useEffect(() => {
         dispatch({
             type: "set",
             payload: formattedData,
         });
-    }, [formattedData]);
+    }, [formattedData, dispatch]);
 
     useEffect(() => {
         // useEffect to set monumentType photo dinamically on edit monument type
@@ -585,7 +592,7 @@ const StationMetadataModal = ({
                 getMonumentPhotoById(monumentId);
             }
         }
-    }, [stationMeta, monumentType, formState.stationMeta.monument_type]);
+    }, [stationMeta, monumentType, formState.stationMeta.monument_type, edit, getMonumentPhotoById]);
 
     const handleChange = (
         e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,
@@ -1557,21 +1564,23 @@ const StationMetadataModal = ({
                                                                 <a
                                                                     className="btn-circle btn-ghost cursor-pointer flex justify-center w-4/12"
                                                                     onClick={async () => {
-                                                                        edit
-                                                                            ? setEditFile(
+                                                                        if (edit) {
+                                                                            setEditFile(
                                                                                   file,
-                                                                              )
-                                                                            : isPdf(
+                                                                              );
+                                                                        } else if (isPdf(
                                                                                     file.filename,
-                                                                                )
-                                                                              ? setFileToShow(
+                                                                                )) {
+                                                                            setFileToShow(
                                                                                     await getFileById(
                                                                                         file.id,
                                                                                     ),
-                                                                                )
-                                                                              : handleGetFile(
+                                                                                );
+                                                                        } else {
+                                                                            handleGetFile(
                                                                                     file,
                                                                                 );
+                                                                        }
                                                                     }}
                                                                 >
                                                                     {edit ? (
@@ -1975,7 +1984,7 @@ const StationMetadataModal = ({
                             </h2>
                             <div className="card-body">
                                 <div className="grid grid-cols-4 md:grid-cols-2 grid-flow-dense gap-2">
-                                    {Object.entries(formState.equipment).map(
+                                    {Object.entries(equipment).map(
                                         ([key, value], idx) => {
                                             if (key) {
                                                 return (

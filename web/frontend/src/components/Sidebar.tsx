@@ -90,7 +90,9 @@ const Sidebar = ({
 
     //-----------------------------------------------UseEffect------------------------------------------------
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (
@@ -126,10 +128,10 @@ const Sidebar = ({
                                                             className: `h-8 w-full hover:scale-110 transition-all
                                                              cursor-pointer ${show ? "ml-16" : ""} text-white mt-2 `,
                                                             onClick: () => {
-                                                                stationPages.includes(
+                                                                if (stationPages.includes(
                                                                     title,
-                                                                )
-                                                                    ? navigate(
+                                                                )) {
+                                                                    navigate(
                                                                           `/${station.network_code}/${station.station_code}/${formatTitle(title)}`,
                                                                           {
                                                                               state: {
@@ -138,14 +140,16 @@ const Sidebar = ({
                                                                                       mainParams,
                                                                               },
                                                                           },
-                                                                      )
-                                                                    : setModals(
+                                                                      );
+                                                                } else {
+                                                                    setModals(
                                                                           {
                                                                               show: true,
                                                                               title: title,
                                                                               type: "none",
                                                                           },
                                                                       );
+                                                                }
                                                             },
                                                         },
                                                     )}
@@ -159,10 +163,10 @@ const Sidebar = ({
                                                 text-gray-400 rounded-lg justify-center"
                                                         key={title + idx}
                                                         onClick={() => {
-                                                            stationPages.includes(
+                                                            if (stationPages.includes(
                                                                 title,
-                                                            )
-                                                                ? navigate(
+                                                            )) {
+                                                                navigate(
                                                                       `/${station.network_code}/${station.station_code}/${formatTitle(title)}`,
                                                                       {
                                                                           state: {
@@ -171,12 +175,14 @@ const Sidebar = ({
                                                                                   mainParams,
                                                                           },
                                                                       },
-                                                                  )
-                                                                : setModals({
+                                                                  );
+                                                            } else {
+                                                                setModals({
                                                                       show: true,
                                                                       title: title,
                                                                       type: "none",
                                                                   });
+                                                            }
                                                         }}
                                                     >
                                                         <span className="mx-4 text-lg font-normal whitespace-nowrap">

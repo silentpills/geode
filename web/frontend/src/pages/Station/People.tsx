@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 
 import {
@@ -64,7 +64,7 @@ const People = () => {
         | undefined
     >(undefined);
 
-    const getAll = async () => {
+    const getAll = useCallback(async () => {
         try {
             setLoading(true);
 
@@ -83,7 +83,7 @@ const People = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, stationID]);
 
     const delPerson = async () => {
         try {
@@ -112,7 +112,7 @@ const People = () => {
         }
     };
 
-    const getPeople = async () => {
+    const getPeople = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getPeopleService<PeopleServiceData>(api);
@@ -123,9 +123,9 @@ const People = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
-    const getRoles = async () => {
+    const getRoles = useCallback(async () => {
         try {
             const res =
                 await getStationRolesService<StationStatusServiceData>(api);
@@ -133,13 +133,13 @@ const People = () => {
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     useEffect(() => {
         getAll();
         getPeople();
         getRoles();
-    }, []); // eslint-disable-line
+    }, [getAll, getPeople, getRoles]);
 
     const titles = ["Role", "Name", "Last Name", "Email", "Address", "Phone", "Institution", "Position"];
 
@@ -174,7 +174,9 @@ const People = () => {
     }, [rolePersonStations, people, roles]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

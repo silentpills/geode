@@ -119,7 +119,7 @@ const EarthQuakeFormModal = ({
 
     const handleSubmitForm = (e: React.FormEvent<HTMLFormElement>) => {
         e.preventDefault();
-        setInitialCenter && setInitialCenter(undefined);
+        setInitialCenter?.(undefined);
 
         setShowEarthquakeModal(() => ({
             type: "edit",
@@ -210,7 +210,9 @@ const EarthQuakeFormModal = ({
     }, [setFormState]);
 
     useEffect(() => {
-        showMapModal?.show && showModal(showMapModal.title);
+        if (showMapModal?.show) {
+            showModal(showMapModal.title);
+        }
     }, [showMapModal]);
 
     //---------------------------------------------------------Return------------------------------------------------

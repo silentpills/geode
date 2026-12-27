@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useEffectEvent, useMemo, useState } from "react";
 import { MonumentModal, Pagination, Table, TableCard } from "@componentsReact";
 
 import useApi from "@hooks/useApi";
@@ -50,7 +50,9 @@ const MonumentsTable = () => {
             if (bParams.limit) {
                 setPages(Math.ceil(res.total_count / bParams.limit));
             }
-            res.data && res.data.length === 0 && handlePage(1);
+            if (res.data && res.data.length === 0) {
+                handlePage(1);
+            }
         } catch (err) {
             console.error(err);
         } finally {
@@ -100,9 +102,14 @@ const MonumentsTable = () => {
         getMonuments();
     };
 
-    useEffect(() => {
+    // Pagination fetches each subsequent page in handlePage.
+    const loadInitialPage = useEffectEvent(() => {
         getMonuments();
-    }, []); // eslint-disable-line
+    });
+
+    useEffect(() => {
+        loadInitialPage();
+    }, []);
 
     const titles = ["Name", "Photo"];
 
@@ -119,7 +126,9 @@ const MonumentsTable = () => {
     }, [monuments]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

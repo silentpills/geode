@@ -43,6 +43,10 @@ interface StationSourcesModalProps {
     refetch: () => void;
 }
 
+function serverName(server: SourcesServerData) {
+    return `${server.fqdn} ${server.protocol} ${server.path} ${server.format}`;
+}
+
 const StationSourcesModel = ({
     sourcesServers,
     sourcesFormats,
@@ -202,17 +206,10 @@ const StationSourcesModel = ({
 
     
 
-    const matchServer = (serverId: number) => {
-        const server = sourcesServers?.find((sv) => sv.server_id === serverId)
-        if(server){
-            const fqdn = server.fqdn
-            const protocol = server.protocol
-            const path = server.path
-            const format = server.format
-            return `${fqdn} ${protocol} ${path} ${format}`
-        }
-        return ""
-    }
+    const selectedServer = sourcesServers?.find(
+        (server) => server.server_id === sourceStation?.server_id,
+    );
+    const selectedServerName = selectedServer ? serverName(selectedServer) : "";
 
     const getDefaultFormat = (serverId: number) =>{
         const server = sourcesServers?.find((sv) => sv.server_id === serverId)
@@ -246,23 +243,20 @@ const StationSourcesModel = ({
                 type: "set",
                 payload: stringifiedSourceStation,
             });
-            const server = sourcesServers?.find(
-                (sv) => sourceStation.server_id === sv.server_id,
-            );
             dispatch({
                 type: "change_value",
                 payload: {
                     inputName: "server_id",
-                    inputValue: server
-                        ? matchServer(server.server_id)
-                        : "",
+                    inputValue: selectedServerName,
                 },
             });
         }
-    }, [sourceStation]);
+    }, [sourceStation, selectedServerName, dispatch, type]);
 
     useEffect(() => {
-        deleteModals?.show && showModal(deleteModals.title);
+        if (deleteModals?.show) {
+            showModal(deleteModals.title);
+        }
     }, [deleteModals]);
     return (
         <Modal
@@ -271,7 +265,9 @@ const StationSourcesModel = ({
             size="md"
             handleCloseModal={() => {
                 handleClose();
-                success && refetch();
+                if (success) {
+                    refetch();
+                }
             }}
         >
             <div className="flex flex-col justify-cenmter items-center gap-4">
@@ -378,7 +374,7 @@ const StationSourcesModel = ({
                                     <Menu>
                                         {sourcesServers
                                             ?.filter((server) => {
-                                                const serverInfo = matchServer(server.server_id).toLowerCase();
+                                                const serverInfo = serverName(server).toLowerCase();
                                                 const searchTerm = formState.server_id?.toLowerCase() || "";
                                                 const searchWords = searchTerm.split(' ');
                                                 
@@ -390,7 +386,7 @@ const StationSourcesModel = ({
                                                 <MenuContent
                                                     key={server.server_id}
                                                     typeKey={camp}
-                                                    value={matchServer(server.server_id)}
+                                                    value={serverName(server)}
                                                     setShowMenu={setShowMenu}
                                                     dispatch={dispatch}
                                                 />

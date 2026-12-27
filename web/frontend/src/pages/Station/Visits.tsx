@@ -1,5 +1,5 @@
 import { useLocation, useOutletContext } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
     CardContainer,
     ConfirmDeleteModal,
@@ -102,7 +102,7 @@ const Visits = () => {
         undefined,
     );
 
-    const getVisits = async () => {
+    const getVisits = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationVisitsService<StationVisitsServiceData>(
@@ -122,9 +122,9 @@ const Visits = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, station?.api_id]);
 
-    const getCampaigns = async () => {
+    const getCampaigns = useCallback(async () => {
         try {
             setLoading(true);
             const res =
@@ -144,9 +144,9 @@ const Visits = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api]);
 
-    const getVisitsImages = async () => {
+    const getVisitsImages = useCallback(async () => {
         try {
             setLoadingVisitImages(true);
             const res =
@@ -168,9 +168,9 @@ const Visits = () => {
         } finally {
             setLoadingVisitImages(false);
         }
-    };
+    }, [api, station?.api_id]);
 
-    const getStationStatuses = async () => {
+    const getStationStatuses = useCallback(async () => {
         try {
             const res =
                 await getStationStatusService<StationStatusServiceData>(api);
@@ -186,9 +186,9 @@ const Visits = () => {
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getStationTypes = async () => {
+    const getStationTypes = useCallback(async () => {
         try {
             const res =
                 await getStationTypesService<StationTypeServiceData>(api);
@@ -204,7 +204,7 @@ const Visits = () => {
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     const delVisit = async () => {
         try {
@@ -242,10 +242,19 @@ const Visits = () => {
             getStationStatuses();
             getStationTypes();
         }
-    }, [station]); // eslint-disable-line
+    }, [
+        station,
+        getVisits,
+        getVisitsImages,
+        getCampaigns,
+        getStationStatuses,
+        getStationTypes,
+    ]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {

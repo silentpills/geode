@@ -6,7 +6,7 @@ import {
     useParams,
 } from "react-router-dom";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useEffectEvent, useMemo, useState } from "react";
 
 import {
     Sidebar,
@@ -15,7 +15,7 @@ import {
     Breadcrumb,
     Toast,
 } from "@componentsReact";
-import { router } from "App";
+import { router } from "../../routes/browserRouter";
 
 import { useAuth, useApi } from "@hooks";
 
@@ -98,15 +98,13 @@ const Station = () => {
         undefined,
     );
 
-    const [kmzFile, setKmzFile] = useState<string | undefined>(undefined);
-
     const stationTitle = station
         ? station?.network_code?.toUpperCase() +
           "." +
           station?.station_code?.toUpperCase()
         : "Station not found";
 
-    const getStation = async () => {
+    const getStation = useCallback(async () => {
         try {
             setLoading(true);
             const res = await getStationsService<StationServiceData>(api, {
@@ -121,7 +119,7 @@ const Station = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, nc, sc]);
 
     const getReStation = async () => {
         try {
@@ -154,7 +152,7 @@ const Station = () => {
         }
     };
 
-    const getStationMeta = async () => {
+    const getStationMeta = useCallback(async () => {
         try {
             const res = await getStationMetaService<StationMetadataServiceData>(
                 api,
@@ -166,9 +164,9 @@ const Station = () => {
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api, station?.api_id, locationState?.api_id]);
 
-    const getStationImages = async () => {
+    const getStationImages = useCallback(async () => {
         try {
             setPhotoLoading(true);
             const result =
@@ -189,9 +187,9 @@ const Station = () => {
         } finally {
             setPhotoLoading(false);
         }
-    };
+    }, [api, station?.api_id, locationState?.api_id]);
 
-    const getVisits = async () => {
+    const getVisits = useCallback(async () => {
         try {
             const res = await getStationVisitsService<StationVisitsServiceData>(
                 api,
@@ -212,7 +210,7 @@ const Station = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }, [api, station?.api_id, locationState?.api_id]);
 
     const getKmzBalloon = async () => {
         try {
@@ -222,7 +220,7 @@ const Station = () => {
                     station?.api_id.toString(),
                 );
                 if (res.statusCode == 200) {
-                    setKmzFile(res.kmz);
+                    downloadKmz(res.kmz);
                 }
             }
         } catch (e) {
@@ -278,13 +276,15 @@ const Station = () => {
         return [];
     }, [station, reStation]);
 
+    // A finished request must not trigger a retry when no station was found.
+    const isLoadingStation = useEffectEvent(() => loading);
     useEffect(() => {
-        if (locationState && !loading && !station) {
+        if (locationState && !isLoadingStation() && !station) {
             setStation(locationState);
         } else if (!station) {
             getStation();
         }
-    }, [locationState, station]); //eslint-disable-line
+    }, [locationState, station, getStation]);
 
     useEffect(() => {
         // This effect is used to handle the case when the user
@@ -299,8 +299,7 @@ const Station = () => {
             }
             getStationMeta();
         }
-        // eslint-disable-next-line
-    }, [station, isMainLocation]);
+    }, [station, isMainLocation, getStationImages, getVisits, getStationMeta]);
 
     useEffect(() => {
         if (station) {
@@ -326,7 +325,7 @@ const Station = () => {
                                 state: {
                                     ...locationState,
                                     mainParams:
-                                        locationState.mainParams ?? undefined,
+                                        locationState?.mainParams ?? undefined,
                                 },
                             });
                         }, 0);
@@ -340,7 +339,7 @@ const Station = () => {
         }
     }, [station, locationState, navigate]);
 
-    useEffect(() => {
+    const downloadKmz = (kmzFile: string | undefined) => {
         if (kmzFile !== undefined && kmzFile !== "") {
             const byteCharacters = atob(kmzFile);
             const byteNumbers = new Array(byteCharacters.length);
@@ -363,7 +362,7 @@ const Station = () => {
             document.body.removeChild(link);
             URL.revokeObjectURL(link.href);
         }
-    }, [kmzFile]);
+    };
 
     return (
         <div className="max-h-[92vh] transition-all duration-200">
@@ -455,25 +454,27 @@ const Station = () => {
                             )}
                         </div>
 
-                        <Outlet
-                            context={{
-                                station,
-                                reStation,
-                                stationMeta,
-                                images,
-                                photoLoading,
-                                loadPdf,
-                                loadedMap,
-                                loadedPdfData,
-                                visits,
-                                getStationImages,
-                                getReStation,
-                                setStationLocationScreen,
-                                setStationLocationDetailScreen,
-                                setLoadPdf,
-                                setLoadedMap,
-                            }}
-                        />
+                        {station && (
+                            <Outlet
+                                context={{
+                                    station,
+                                    reStation,
+                                    stationMeta,
+                                    images,
+                                    photoLoading,
+                                    loadPdf,
+                                    loadedMap,
+                                    loadedPdfData,
+                                    visits,
+                                    getStationImages,
+                                    getReStation,
+                                    setStationLocationScreen,
+                                    setStationLocationDetailScreen,
+                                    setLoadPdf,
+                                    setLoadedMap,
+                                }}
+                            />
+                        )}
                     </div>{" "}
                 </div>
             )}

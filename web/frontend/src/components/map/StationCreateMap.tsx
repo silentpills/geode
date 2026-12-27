@@ -22,6 +22,36 @@ interface StationCreateMapProps {
     } | null;
 }
 
+const calculateDistance = (
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+): number => {
+    const lat1Rad = (lat1 * Math.PI) / 180;
+    const lat2Rad = (lat2 * Math.PI) / 180;
+    const lon1Rad = (lon1 * Math.PI) / 180;
+    const lon2Rad = (lon2 * Math.PI) / 180;
+
+    const h =
+        Math.sin((lat2Rad - lat1Rad) / 2) ** 2 +
+        Math.cos(lat1Rad) *
+            Math.cos(lat2Rad) *
+            Math.sin((lon2Rad - lon1Rad) / 2) ** 2;
+
+    return 2 * 6371000 * Math.asin(Math.sqrt(h));
+};
+
+const isWithinDistance = (
+    lat1: number,
+    lon1: number,
+    lat2: number,
+    lon2: number,
+    maxDistance: number,
+): boolean => {
+    return calculateDistance(lat1, lon1, lat2, lon2) <= maxDistance * 1000;
+};
+
 const StationCreateMap = ({
     stations,
     types,
@@ -33,36 +63,6 @@ const StationCreateMap = ({
         return (s.network_code?.toUpperCase() +
             "." +
             s.station_code?.toUpperCase()) as string;
-    };
-
-    const calculateDistance = (
-        lat1: number,
-        lon1: number,
-        lat2: number,
-        lon2: number,
-    ): number => {
-        const lat1Rad = (lat1 * Math.PI) / 180;
-        const lat2Rad = (lat2 * Math.PI) / 180;
-        const lon1Rad = (lon1 * Math.PI) / 180;
-        const lon2Rad = (lon2 * Math.PI) / 180;
-
-        const h =
-            Math.sin((lat2Rad - lat1Rad) / 2) ** 2 +
-            Math.cos(lat1Rad) *
-                Math.cos(lat2Rad) *
-                Math.sin((lon2Rad - lon1Rad) / 2) ** 2;
-
-        return 2 * 6371000 * Math.asin(Math.sqrt(h));
-    };
-
-    const isWithinDistance = (
-        lat1: number,
-        lon1: number,
-        lat2: number,
-        lon2: number,
-        maxDistance: number,
-    ): boolean => {
-        return calculateDistance(lat1, lon1, lat2, lon2) <= maxDistance * 1000;
     };
 
     const stationsInRange = useMemo(() => {
@@ -97,7 +97,7 @@ const StationCreateMap = ({
                     </Marker>
                 );
             });
-    }, [stations, currentMarker, rangeValue]);
+    }, [stations, currentMarker, rangeValue, types, statuses]);
 
     if (!stations || !Array.isArray(stations) || !currentMarker) {
         return null;

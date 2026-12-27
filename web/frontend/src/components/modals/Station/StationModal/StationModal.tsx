@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Modal, AddStationByFile, AddStationManual } from "@componentsReact";
 
@@ -30,25 +30,15 @@ const StationModal = ({ handleCloseModal, setModals }: Props) => {
         { type: string; show: boolean } | undefined
     >(undefined);
 
-    const { formState, dispatch, clearForm } = useFormReducer(METADATA_STATE);
-
-    useEffect(() => {
-        dispatch({
-            type: "set",
-            payload: METADATA_STATE,
-        });
-    }, []);
+    // The form reducer updates nested fields. Keep each draft independent.
+    const { formState, dispatch, clearForm } = useFormReducer({
+        stationMeta: { ...METADATA_STATE.stationMeta },
+        station: { ...METADATA_STATE.station },
+    });
 
     const [addType, setAddType] = useState<"by file" | "manual" | undefined>(
         "manual",
     );
-
-    useEffect(() => {
-        dispatch({
-            type: "set",
-            payload: METADATA_STATE,
-        });
-    }, []);
 
     const [msg, setMsg] = useState<
         { status: number; msg: string; errors?: Errors } | undefined
@@ -57,10 +47,6 @@ const StationModal = ({ handleCloseModal, setModals }: Props) => {
     const [coordinatesType, setCoordinatesType] = useState<
         "ecef" | "latlon" | "map" | undefined
     >(undefined);
-
-    useEffect(() => {
-        setAddType("manual");
-    }, []);
 
     const internalHandleCloseModal = () => {
         clearForm();

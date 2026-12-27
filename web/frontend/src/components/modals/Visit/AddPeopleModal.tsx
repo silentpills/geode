@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-unused-vars */
+import { omitFields } from "@utils/omitFields";
 import { Alert, Menu, MenuButton, MenuContent, Modal } from "@componentsReact";
 
 import { useApi, useAuth, useFormReducer } from "@hooks";
@@ -47,18 +47,13 @@ const AddPeopleModal = ({ people, visit, reFetch, setStateModal }: Props) => {
             if (!visitId) return null;
             setLoading(true);
 
-            const {
-                name,
-                people_id,
-                comments,
-                navigation_actual_file,
-                log_sheet_actual_file,
-                log_sheet_filename,
-                navigation_filename,
-                ...rest
-            } = formState;
+            const rest = omitFields(
+                formState,
+                "name", "people_id", "comments", "navigation_actual_file",
+                "log_sheet_actual_file", "log_sheet_filename", "navigation_filename",
+            );
 
-            const peopleToAdd = people?.find((p) => String(p.id) === people_id);
+            const peopleToAdd = people?.find((p) => String(p.id) === formState.people_id);
 
             if (
                 peopleToAdd &&
@@ -66,10 +61,13 @@ const AddPeopleModal = ({ people, visit, reFetch, setStateModal }: Props) => {
                 peopleToAdd.first_name &&
                 peopleToAdd.last_name
             ) {
-                rest.people.push({
-                    id: peopleToAdd.id,
-                    name: peopleToAdd.first_name + " " + peopleToAdd.last_name,
-                });
+                rest.people = [
+                    ...rest.people,
+                    {
+                        id: peopleToAdd.id,
+                        name: peopleToAdd.first_name + " " + peopleToAdd.last_name,
+                    },
+                ];
             } else {
                 setMsg({
                     status: 400,
@@ -143,7 +141,7 @@ const AddPeopleModal = ({ people, visit, reFetch, setStateModal }: Props) => {
                 },
             });
         }
-    }, [formState.people_id]);
+    }, [formState.people_id, people, dispatch]);
 
     const handleCloseModal = () => {
         reFetch();

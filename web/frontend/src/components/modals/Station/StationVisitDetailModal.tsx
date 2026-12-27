@@ -1,5 +1,5 @@
 import { sanitizeRichText } from "@utils/richText";
-import { useEffect, useState } from "react";
+import { useEffectEvent, useEffect, useState } from "react";
 import {
     AddFileModal,
     Alert,
@@ -43,7 +43,7 @@ import {
     patchStationVisitService,
 } from "@services";
 
-import { useFormReducer, useWaitCursor, useApi, useAuth } from "@hooks";
+import { useWaitCursor, useApi, useAuth } from "@hooks";
 
 import { apiOkStatuses, classHtml, showModal } from "@utils";
 
@@ -195,10 +195,8 @@ const StationVisitDetailModal = ({
         (c) => c.id === Number(visit?.campaign),
     );
 
-    const { formState, dispatch } = useFormReducer({
-        comments: "",
-        date: "",
-    });
+    const [editedDate, setEditedDate] = useState<string>();
+    const visitDate = editedDate ?? visit?.date ?? "";
 
     const getVisitById = async () => {
         try {
@@ -427,7 +425,7 @@ const StationVisitDetailModal = ({
             const updatedRichText = classHtml(richText);
 
             rest.comments = updatedRichText;
-            rest.date = formState["date"];
+            rest.date = visitDate;
 
             delete rest.log_sheet_actual_file;
             delete rest.log_sheet_filename;
@@ -709,22 +707,15 @@ const StationVisitDetailModal = ({
         getVisitsGnssFiles();
     };
 
-    useEffect(() => {
+    const loadVisit = useEffectEvent(() => {
         getPeople();
         getAll();
-    }, [visitId]);
+    });
 
     useEffect(() => {
-        dispatch({
-            type: "change_value",
-            payload: {
-                inputName: "date",
-                inputValue: formState.date
-                    ? formState.date
-                    : (visit?.date ?? ""),
-            },
-        });
-    }, [visit]);
+        setEditedDate(undefined);
+        loadVisit();
+    }, [visitId]);
 
     useEffect(() => {
         if (gnssFiles) {
@@ -739,7 +730,9 @@ const StationVisitDetailModal = ({
     }, [files]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     useEffect(() => {
@@ -747,16 +740,6 @@ const StationVisitDetailModal = ({
             setRichText(visit?.comments ?? "");
         }
     }, [visit]);
-
-    useEffect(() => {
-        dispatch({
-            type: "change_value",
-            payload: {
-                inputName: "comments",
-                inputValue: richText,
-            },
-        });
-    }, []);
 
     const settings = {
         dots: true,
@@ -790,17 +773,9 @@ const StationVisitDetailModal = ({
                             <input
                                 type="date"
                                 className="w-full max-w-sm text-center border-b-2 border-gray-300 focus:outline-none focus:border-blue-500 bg-transparent"
-                                value={formState["date"] ?? ""}
-                                name={"date"}
-                                onChange={(e) => {
-                                    dispatch({
-                                        type: "change_value",
-                                        payload: {
-                                            inputName: "date",
-                                            inputValue: e.target.value,
-                                        },
-                                    });
-                                }}
+                                value={visitDate}
+                                name="date"
+                                onChange={(e) => setEditedDate(e.target.value)}
                             />
                         ) : (
                             visit?.date

@@ -85,25 +85,10 @@ const StationsModal = ({ stations, mainParams, setState }: Props) => {
 
     const titles = Object.keys(bTitles || {});
 
-    /* eslint-disable */
     const tableData = paginatedStations
         ?.sort((a, b) => a.station_code.localeCompare(b.station_code))
         .map(
-            ({
-                harpos_coeff_otl,
-                date_start,
-                date_end,
-                marker,
-                api_id,
-                auto_x,
-                auto_y,
-                auto_z,
-                height,
-                max_dist,
-                // station_code,
-                // network_code,
-                ...st
-            }: StationData) => {
+            (st: StationData) => {
                 const orderedStation = {
                     station:
                         st.station_code.toUpperCase() +
@@ -118,7 +103,6 @@ const StationsModal = ({ stations, mainParams, setState }: Props) => {
                 return Object.values(orderedStation);
             },
         );
-    /* eslint-enable */
 
     return (
         <div className="flex flex-col">

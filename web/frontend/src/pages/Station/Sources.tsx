@@ -22,7 +22,7 @@ import {
 } from "@componentsReact";
 import { showModal } from "@utils";
 import { useAuth, useApi } from "@hooks";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 interface OutletContext {
     station: StationData;
 }
@@ -57,8 +57,6 @@ const Sources = () => {
         SourcesStationsData[]
     >([]);
 
-    const [data, setData] = useState<string[][]>([]);
-
     const [sourceStation, setSourceStation] = useState<
         SourcesStationsData | undefined
     >(undefined);
@@ -68,7 +66,7 @@ const Sources = () => {
             ? ["try_order", "server", "path",  "format"]
             : [];
 
-    const getSourcesServers = async () => {
+    const getSourcesServers = useCallback(async () => {
         try {
             const res =
                 await getSourcesServersService<SourcesServerServiceData>(api);
@@ -78,9 +76,9 @@ const Sources = () => {
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const getSourcesFormats = async () => {
+    const getSourcesFormats = useCallback(async () => {
         try {
             const res =
                 await getSourcesFormatsService<SourcesFormatServiceData>(api);
@@ -90,9 +88,9 @@ const Sources = () => {
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const getSourcesStations = async () => {
+    const getSourcesStations = useCallback(async () => {
         try {
             const res =
                 await getSourcesStationsByStationIdService<SourcesStationsServiceData>(
@@ -109,7 +107,7 @@ const Sources = () => {
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api, station.network_code, station.station_code]);
 
     const handleCloseModal = () => {
         setModals(undefined);
@@ -124,7 +122,7 @@ const Sources = () => {
         });
     };
 
-    const refetch = () => {
+    const refetch = useCallback(() => {
         Promise.all([
             setLoading(true),
             getSourcesServers(),
@@ -133,61 +131,33 @@ const Sources = () => {
         ]).then(() => {
             setLoading(false);
         });
-    };
+    }, [getSourcesServers, getSourcesStations, getSourcesFormats]);
 
-    const getDefaultFormat = (serverId: number) =>{
-        const server = sourcesServers?.find((sv) => sv.server_id === serverId)
-        if(server){
-            return server.format
-        }
-        else{
-            return ""
-        }
-    }
-
-    const getDefaultPath = (serverId: number) =>{
-        const server = sourcesServers?.find((sv) => sv.server_id === serverId)
-        if(server){
-            return server.path
-        }
-        else{
-            return ""
-        }
-    }
-
-    useMemo(() => {
-        if (sourcesStations && sourcesServers && sourcesFormats) {
-            const newData: string[][] = [];
-            sourcesStations.forEach((sourceStation) => {
-                const server = sourcesServers.find(
-                    (server) => server.server_id === sourceStation.server_id,
-                );
-                const serverData = server
-                    ? server.fqdn + " " + server.protocol
-                    : "N/A";
-                const format = sourceStation.format && sourceStation.format !== "" ? sourceStation.format : ("* " + getDefaultFormat(sourceStation.server_id));
-                const path =
-                    typeof sourceStation.path === "string" && sourceStation.path !== ""
-                        ? sourceStation.path
-                        : ("* " + getDefaultPath(sourceStation.server_id)) ;
-                const auxNewData = [
-                    sourceStation.try_order.toString(),
-                    serverData,
-                    path,
-                    format,
-                ];
-                newData.push(auxNewData);
-            });
-            setData(newData);
-        }
+    const data = useMemo(() => {
+        if (!sourcesServers || !sourcesFormats) return [];
+        return sourcesStations.map((source) => {
+            const server = sourcesServers.find(
+                (candidate) => candidate.server_id === source.server_id,
+            );
+            return [
+                source.try_order.toString(),
+                server ? server.fqdn + " " + server.protocol : "N/A",
+                typeof source.path === "string" && source.path !== ""
+                    ? source.path
+                    : "* " + (server ? server.path : ""),
+                source.format || "* " + (server ? server.format : ""),
+            ];
+        });
     }, [sourcesStations, sourcesServers, sourcesFormats]);
 
     useEffect(() => {
         refetch();
-    }, []);
+    }, [refetch]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import {
     SourcesServersPage,
@@ -45,7 +45,7 @@ const SourcesPage = () => {
 
     const api = useApi(token, logout);
 
-    const getSourcesServers = async () => {
+    const getSourcesServers = useCallback(async () => {
         try {
             const res =
                 await getSourcesServersService<SourcesServerServiceData>(api);
@@ -55,9 +55,9 @@ const SourcesPage = () => {
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const getSourcesFormats = async () => {
+    const getSourcesFormats = useCallback(async () => {
         try {
             const res =
                 await getSourcesFormatsService<SourcesFormatServiceData>(api);
@@ -67,9 +67,9 @@ const SourcesPage = () => {
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const refetch = () => {
+    const refetch = useCallback(() => {
         Promise.all([
             setLoading(true),
             getSourcesServers(),
@@ -77,14 +77,16 @@ const SourcesPage = () => {
         ]).then(() => {
             setLoading(false);
         });
-    };
+    }, [getSourcesServers, getSourcesFormats]);
 
     useEffect(() => {
         refetch();
-    }, []);
+    }, [refetch]);
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

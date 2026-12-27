@@ -71,45 +71,6 @@ const PopupChildren = ({
 
     const [loading, setLoading] = useState(false);
 
-    const getRinex = async () => {
-        try {
-            setLoading(true);
-            const firstRes = await getRinexService<RinexServiceData>(api, {
-                network_code: station?.network_code,
-                station_code: station?.station_code,
-                limit: 1,
-                offset: 0,
-            });
-            const totalRecords = firstRes.total_count;
-            const lastRes = await getRinexService<RinexServiceData>(api, {
-                network_code: station?.network_code,
-                station_code: station?.station_code,
-                limit: 1,
-                offset: totalRecords - 1,
-            });
-            setFirstRinex(firstRes.data[0]);
-            setLastRinex(lastRes.data[0]);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const getStationMeta = async () => {
-        try {
-            const res = await getStationMetaService<StationMetadataServiceData>(
-                api,
-                Number(station?.api_id),
-            );
-            if (res) {
-                setStationMetaByMain(res);
-            }
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
     const getDistinctVisitYears = (key: string) => {
         if(stationMetaByMain?.[key as keyof StationMetadataServiceData] && (stationMetaByMain?.[key as keyof StationMetadataServiceData] as string[]).join(", ") !== ""){
             const valores = stationMetaByMain?.[key as keyof StationMetadataServiceData] as string[];
@@ -124,14 +85,61 @@ const PopupChildren = ({
 
     const errorMessages = station ? generateErrorMessages(station) : [];
 
+    const stationId = station?.api_id;
     useEffect(() => {
-        if (fromMain) {
-            getRinex();
-            getStationMeta();
-        }
-    }, [fromMain]);
+        if (!fromMain) return;
+        let active = true;
 
-    
+        const getRinex = async () => {
+            try {
+                setLoading(true);
+                const firstRes = await getRinexService<RinexServiceData>(api, {
+                    network_code,
+                    station_code,
+                    limit: 1,
+                    offset: 0,
+                });
+                if (!active) return;
+                const totalRecords = firstRes.total_count;
+                const lastRes = await getRinexService<RinexServiceData>(api, {
+                    network_code,
+                    station_code,
+                    limit: 1,
+                    offset: totalRecords - 1,
+                });
+                if (!active) return;
+                setFirstRinex(firstRes.data[0]);
+                setLastRinex(lastRes.data[0]);
+            } catch (err) {
+                console.error(err);
+            } finally {
+                if (active) setLoading(false);
+            }
+        };
+
+        const getStationMeta = async () => {
+            try {
+                const res = await getStationMetaService<StationMetadataServiceData>(
+                    api,
+                    Number(stationId),
+                );
+                if (active && res) {
+                    setStationMetaByMain(res);
+                }
+            } catch (err) {
+                console.error(err);
+            }
+        };
+
+        setFirstRinex(undefined);
+        setLastRinex(undefined);
+        setStationMetaByMain(undefined);
+        getRinex();
+        if (stationId != null) getStationMeta();
+        return () => {
+            active = false;
+        };
+    }, [fromMain, stationId, network_code, station_code, api]);
 
     const campsToShow = ["rinex_count", "distinct_visit_years", "station_name"];
 

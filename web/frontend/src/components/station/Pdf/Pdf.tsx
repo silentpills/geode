@@ -917,8 +917,8 @@ const Pdf = ({
                                     const files = visitFiles?.filter(
                                         (f) => f.visit === v.id,
                                     );
-                                    v.log_sheet_filename !== ""
-                                        ? files?.push({
+                                    if (v.log_sheet_filename !== "") {
+                                        files?.push({
                                               visit: v.id,
                                               description: "log_sheet",
                                               name: "",
@@ -928,11 +928,11 @@ const Pdf = ({
                                                   "",
                                               filename:
                                                   v?.log_sheet_filename ?? "",
-                                          })
-                                        : null;
+                                          });
+                                    }
 
-                                    v.navigation_filename !== ""
-                                        ? files?.push({
+                                    if (v.navigation_filename !== "") {
+                                        files?.push({
                                               visit: v.id,
                                               description: "navigation_file",
                                               name: "",
@@ -942,8 +942,8 @@ const Pdf = ({
                                                   "",
                                               filename:
                                                   v?.navigation_filename ?? "",
-                                          })
-                                        : null;
+                                          });
+                                    }
 
                                     const images = visitImages?.filter(
                                         (vi) => vi.visit === v.id,

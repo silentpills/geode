@@ -33,8 +33,8 @@ const Modal = ({
             id={modalId + "-modal"}
             className="modal"
             onClose={() => {
-                handleCloseModal ? handleCloseModal() : null;
-                setModalState ? setModalState(undefined) : null;
+                handleCloseModal?.();
+                setModalState?.(undefined);
             }}
         >
             <div
@@ -66,8 +66,8 @@ const Modal = ({
                         <button
                             className="btn btn-sm btn-circle btn-ghost absolute top-2 right-2"
                             onClick={() => {
-                                handleCloseModal ? handleCloseModal() : null;
-                                setModalState ? setModalState(undefined) : null;
+                                handleCloseModal?.();
+                                setModalState?.(undefined);
                             }}
                         >
                             ✕
@@ -80,8 +80,8 @@ const Modal = ({
                 <form method="dialog" className="modal-backdrop ">
                     <button
                         onClick={() => {
-                            handleCloseModal ? handleCloseModal() : null;
-                            setModalState ? setModalState(undefined) : null;
+                            handleCloseModal?.();
+                            setModalState?.(undefined);
                         }}
                     >
                         close

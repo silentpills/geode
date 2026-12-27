@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
     Alert,
@@ -192,16 +192,14 @@ const AddStationManual = ({
         createStation();
     }
 
-    const getNetworks = async () =>{
-        try{
-            const res = await getNetworksService<NetworkServiceData>(api)
-            setNetworks(res.data)   
+    const getNetworks = useCallback(async () => {
+        try {
+            const res = await getNetworksService<NetworkServiceData>(api);
+            setNetworks(res.data);
+        } catch (e) {
+            console.error(e);
         }
-        catch (e){
-            console.error(e)
-        }
-
-    }
+    }, [api]);
 
     function lla2ecef(llaArr: number[]): {x: number, y: number, z: number} {
         const [lat, lon, alt] = llaArr;
@@ -274,11 +272,14 @@ const AddStationManual = ({
     }, [showMenu]);
 
     useEffect(() => {
-        getNetworks()
-    }, [])
+        getNetworks();
+    }, [getNetworks]);
 
-    useEffect(() => {
-        if (coordinatesType === "ecef" && formState.station.lat && formState.station.lon) {
+    // Convert only on a change of input mode, never while typing coordinates.
+    const selectCoordinates = (next: "ecef" | "latlon") => {
+        if (coordinatesType === next) return;
+        setCoordinatesType(next);
+        if (next === "ecef" && formState.station.lat && formState.station.lon) {
             const {x, y, z} = lla2ecef([
                 Number(formState.station.lat),
                 Number(formState.station.lon),
@@ -306,7 +307,7 @@ const AddStationManual = ({
                 },
             });
         }
-        else if (coordinatesType === "latlon" && formState.station.auto_x && formState.station.auto_y) {
+        else if (next === "latlon" && formState.station.auto_x && formState.station.auto_y) {
             const {lat, lon, alt} = ecef2lla([
                 Number(formState.station.auto_x),
                 Number(formState.station.auto_y), 
@@ -334,10 +335,12 @@ const AddStationManual = ({
                 },
             });
         }
-    }, [coordinatesType]);
+    };
 
     useEffect(() => {
-            showMapModal?.show && showModal(showMapModal.title);
+            if (showMapModal?.show) {
+                showModal(showMapModal.title);
+            }
         }, [showMapModal]);
 
     return (
@@ -501,15 +504,15 @@ const AddStationManual = ({
                             <div className="flex gap-2">
                                 <button 
                                     className={`btn flex-1 ${coordinatesType === 'ecef' ? 'btn-primary' : ''}`}
-                                    onClick={() => setCoordinatesType("ecef")}
+                                    onClick={() => selectCoordinates("ecef")}
                                 >ECEF</button>
                                 <button 
                                     className={`btn flex-1 ${coordinatesType === 'latlon' ? 'btn-primary' : ''}`}
-                                    onClick={() => setCoordinatesType("latlon")}
+                                    onClick={() => selectCoordinates("latlon")}
                                 >Latitude, Longitude, & Height</button>
                                 <button 
                                     className={`btn flex-1 ${coordinatesType === 'map' ? 'btn-primary' : ''}`}
-                                    onClick={() => {setCoordinatesType("latlon"); setShowMapModal({
+                                    onClick={() => {selectCoordinates("latlon"); setShowMapModal({
                                         show: true,
                                         title: "map",
                                         type: "none",

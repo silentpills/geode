@@ -1,3 +1,4 @@
+import { omitFields } from "@utils/omitFields";
 import { useEffect, useState } from "react";
 import { Alert, ConfirmDeleteModal, Modal } from "@componentsReact";
 import { delStationRolesService, patchStationRolesService, postStationRolesService} from "@services";
@@ -45,13 +46,13 @@ const StationRoleModal = ({
                 payload: Role,
             });
         }
-    }, [Role]); // eslint-disable-line
+    }, [Role, dispatch]);
 
     const postRole = async () => {
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const res = await postStationRolesService<
                 ExtendedStationStatus | ErrorResponse
@@ -79,7 +80,7 @@ const StationRoleModal = ({
         try {
             setLoading(true);
 
-            const { id, ...data } = formState; // eslint-disable-line
+            const data = omitFields(formState, "id");
 
             const res = await patchStationRolesService<
                 ExtendedStationStatus | ErrorResponse
@@ -157,7 +158,9 @@ const StationRoleModal = ({
     };
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
 
     return (

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
     Alert,
@@ -115,7 +115,7 @@ const EditStatsModal = ({
             .catch(() => { if (active) setRadomesError("Could not load registered radomes. Reopen this form to retry."); })
             .finally(() => { if (active) setRadomesLoading(false); });
         return () => { active = false; };
-    }, [formState.antenna_code]); // eslint-disable-line react-hooks/exhaustive-deps
+    }, [formState.antenna_code, api]);
 
     const [heightcodes, setHeightcodes] = useState<GamitHTCData[]>([]);
     const [matchingHeightcodes, setMatchingHeightcodes] = useState<
@@ -175,7 +175,7 @@ const EditStatsModal = ({
                 },
             });
         }
-    }, [stationInfo]); // eslint-disable-line
+    }, [stationInfo, modalType, nc, sc, dispatch]);
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { value, name } = e.target;
@@ -211,7 +211,7 @@ const EditStatsModal = ({
         });
     };
 
-    const getReceivers = async () => {
+    const getReceivers = useCallback(async () => {
         try {
             const res = await getReceiversService<ReceiversServiceData>(api);
             if (res) {
@@ -220,9 +220,9 @@ const EditStatsModal = ({
         } catch (error) {
             console.error(error);
         }
-    };
+    }, [api]);
 
-    const getAntennas = async () => {
+    const getAntennas = useCallback(async () => {
         try {
             const res = await getAntennasService<AntennaServiceData>(api);
             if (res) {
@@ -231,9 +231,9 @@ const EditStatsModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getHeightCodes = async (params: GetParams) => {
+    const getHeightCodes = useCallback(async (params: GetParams) => {
         try {
             const res = await getHeightCodesService<GamitHTCServiceData>(
                 api,
@@ -245,7 +245,7 @@ const EditStatsModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     const postStationInfo = async () => {
         try {
@@ -369,7 +369,7 @@ const EditStatsModal = ({
             offset: 0,
             antenna_code: "",
         });
-    }, []); // eslint-disable-line
+    }, [getReceivers, getAntennas, getHeightCodes]);
 
     useEffect(() => {
         if (formState.antenna_code) {
@@ -379,7 +379,7 @@ const EditStatsModal = ({
                 antenna_code: formState.antenna_code,
             });
         }
-    }, [formState.antenna_code]); // eslint-disable-line
+    }, [formState.antenna_code, getHeightCodes]);
 
     useEffect(() => {
         if (formState.date_start && formState.date_start !== null) {
@@ -394,7 +394,7 @@ const EditStatsModal = ({
     }, [formState.date_end]);
 
     const closeModal = () => {
-        setStationInfo ? setStationInfo(undefined) : null;
+        setStationInfo?.(undefined);
         reFetch();
 
         STATION_INFO_STATE.network_code = nc ?? "";
@@ -439,7 +439,9 @@ const EditStatsModal = ({
 
 
     useEffect(() => {
-        modals?.show && showModal(modals.title);
+        if (modals?.show) {
+            showModal(modals.title);
+        }
     }, [modals]);
     
     useEscape(() => {

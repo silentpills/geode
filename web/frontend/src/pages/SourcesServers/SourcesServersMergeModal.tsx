@@ -60,7 +60,9 @@ const SourcesServersMergeModal = ({
                 handleCloseModal();
                 setTo(undefined);
                 setFrom(undefined);
-                successText && refetch();
+                if (successText) {
+                    refetch();
+                }
             }}
             modalId="Merge Source Server"
         >

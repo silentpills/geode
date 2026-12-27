@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useCallback, useState, useRef } from "react";
 import SelectionControl from "./SelectionControl";
 import { MapContainer, TileLayer, FeatureGroup, useMap } from "react-leaflet";
 
@@ -84,7 +84,7 @@ const SetView = () => {
             map.off("zoomend", onZoomEnd);
             map.off("moveend", onMoveEnd);
         };
-    }, [map]);
+    }, [map, setLastZoomLevel, setLastPosition]);
     return null;
 };
 
@@ -116,7 +116,7 @@ const MapModal = ({
         }
     };
 
-    const getStationStatuses = async () => {
+    const getStationStatuses = useCallback(async () => {
         try {
             const res =
                 await getStationStatusService<StationStatusServiceData>(api);
@@ -132,9 +132,9 @@ const MapModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getStations = async () => {
+    const getStations = useCallback(async () => {
         try {
             const result = await getStationsService<StationServiceData>(api);
             if (result) {
@@ -143,9 +143,9 @@ const MapModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
-    const getStationTypes = async () => {
+    const getStationTypes = useCallback(async () => {
         try {
             const res =
                 await getStationTypesService<StationTypeServiceData>(api);
@@ -161,7 +161,7 @@ const MapModal = ({
         } catch (err) {
             console.error(err);
         }
-    };
+    }, [api]);
 
     //-----------------------------------------------------UseState------------------------------------------------------
 
@@ -247,7 +247,7 @@ const MapModal = ({
                 setEditing={setDisableButton}
             />
         ),
-        [markerType, isMarkerSelected, handleDrawPolygon],
+        [markerType, isMarkerSelected, handleDrawPolygon, formState],
     );
 
     //-----------------------------------------------------UseEffect-----------------------------------------------------
@@ -291,7 +291,7 @@ const MapModal = ({
                 setLoadingMap(false);
             });
         }
-    }, [markerType]);
+    }, [markerType, getStations, getStationStatuses, getStationTypes]);
 
     // set the map center when lat and lon are setted
 

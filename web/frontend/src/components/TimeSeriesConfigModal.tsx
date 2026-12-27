@@ -19,6 +19,8 @@ interface TimeSeriesConfigModalProps{
     stack: string
 }
 
+const notAllowedKeys = ["fit", "metadata"];
+
 const TimeSeriesConfigModal = ({type, valueToModify, data, stationId, refetch, success, setSuccess, jumpTypes, solution, stack}:TimeSeriesConfigModalProps) => {
     const { token, logout } = useAuth();
     const api = useApi(token, logout);
@@ -30,7 +32,6 @@ const TimeSeriesConfigModal = ({type, valueToModify, data, stationId, refetch, s
             { status: number; msg: string; errors?: Errors } | undefined
     >(undefined);
 
-    const notAllowedKeys = ["fit", "metadata"];
     const handleSubmit = (e: React.FormEvent) =>{
         e.preventDefault()
         setSuccess(true);
@@ -223,7 +224,7 @@ const TimeSeriesConfigModal = ({type, valueToModify, data, stationId, refetch, s
                     }
                 })
             }
-            else if(type.type === "edit"){
+            else if(type.type === "edit" && valueToModify){
                 dispatch({
                     type: "set",
                     payload:{
@@ -246,7 +247,7 @@ const TimeSeriesConfigModal = ({type, valueToModify, data, stationId, refetch, s
                 })
             }
         }
-    }, [type])
+    }, [type, valueToModify, dispatch])
 
     return (  
         <Modal modalId="TimeSeriesConfigModal" close={false} size="smPlus" handleCloseModal={handleClose}>
